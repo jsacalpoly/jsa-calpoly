@@ -5,53 +5,41 @@ import { email } from "../data/contact";
 
 <BaseLayout
   title="Privacy | Cal Poly JSA"
-  description="What the Cal Poly Japanese Student Association website collects and why."
+  description="What the Cal Poly Japanese Student Association website keeps about you."
   responsive
 >
   <main class="privacy">
     <h1>Privacy</h1>
     <p class="privacy__updated">Last updated December 2026</p>
+    <p class="privacy__intro">Short and simple: here is what this site keeps about you.</p>
 
-    <p>
-      This is the website of the Cal Poly Japanese Student Association (JSA), run by student volunteers. This page says
-      what the site collects and what we do with it.
-    </p>
+    <section>
+      <h2>Just browsing</h2>
+      <p>We keep nothing. No ads and no tracking.</p>
+    </section>
 
-    <h2>Browsing the site</h2>
-    <p>
-      You can read every page without signing in. The site does not run ads and does not use analytics or tracking
-      tools.
-    </p>
+    <section>
+      <h2>Signing in</h2>
+      <p>
+        To see members-only albums, you sign in with Google. We get your name and email, nothing else. A cookie keeps
+        you signed in, and an officer approves each new account.
+      </p>
+    </section>
 
-    <h2>Signing in</h2>
-    <p>
-      Some photo albums are for JSA members only. To see them you sign in with a Google account. When you do, we receive
-      your name and email address from Google, and your profile picture if Google shares one. We never see your Google
-      password.
-    </p>
-    <p>
-      We store that information, along with whether your account has been approved, so we can decide who gets access to
-      the members-only albums. A JSA officer reviews each new account before it can see them.
-    </p>
+    <section>
+      <h2>Your info</h2>
+      <p>
+        We only use it to decide who can see the albums. We never sell it or share it, and it is kept safe by the
+        services that run this site.
+      </p>
+    </section>
 
-    <h2>Cookies</h2>
-    <p>
-      Signing in sets a cookie in your browser that keeps you signed in. It is used only for that. Signing out removes
-      it.
-    </p>
-
-    <h2>Who has your information</h2>
-    <p>
-      Sign-in and account data are kept with our hosting providers, Supabase and Cloudflare, and sign-in itself runs
-      through Google. We do not sell your information or share it with anyone else, and only JSA officers who manage
-      member access can see it.
-    </p>
-
-    <h2>Questions or removing your account</h2>
-    <p>
-      To see what we have about you or have your account deleted, email us at
-      <a href={`mailto:${email}`}>{email}</a>.
-    </p>
+    <section>
+      <h2>Want it gone?</h2>
+      <p>
+        Email <a href={`mailto:${email}`}>{email}</a> and we will delete your account.
+      </p>
+    </section>
   </main>
 </BaseLayout>
 
@@ -75,20 +63,24 @@ import { email } from "../data/contact";
   }
 
   .privacy__updated {
-    margin: 6px 0 28px;
+    margin: 6px 0 20px;
     color: var(--color-muted);
     font-size: 14px;
   }
 
+  .privacy__intro {
+    font-size: 17px;
+  }
+
+  .privacy section {
+    margin-top: 32px;
+  }
+
   .privacy h2 {
-    margin: 32px 0 6px;
+    margin-bottom: 6px;
     color: var(--color-ink);
     font-size: 20px;
     font-weight: var(--weight-semibold);
-  }
-
-  .privacy p + p {
-    margin-top: 12px;
   }
 
   .privacy a {
