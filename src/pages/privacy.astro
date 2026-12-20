@@ -4,40 +4,46 @@ import { email } from "../data/contact";
 ---
 
 <BaseLayout
-  title="Privacy | Cal Poly JSA"
-  description="What the Cal Poly Japanese Student Association website keeps about you."
+  title="Privacy Policy | Cal Poly JSA"
+  description="What personal information the Cal Poly Japanese Student Association website collects and how it is used."
   responsive
 >
   <main class="privacy">
-    <h1>Privacy</h1>
-    <p class="privacy__updated">Last updated December 2026</p>
-    <p class="privacy__intro">Short and simple: here is what this site keeps about you.</p>
+    <h1>Privacy Policy</h1>
+    <p class="privacy__updated">Last updated December 19, 2026</p>
+    <p class="privacy__intro">
+      This policy explains what personal information the Cal Poly Japanese Student Association (JSA) website collects
+      and how it is used.
+    </p>
 
     <section>
-      <h2>Just browsing</h2>
-      <p>We keep nothing. No ads and no tracking.</p>
-    </section>
-
-    <section>
-      <h2>Signing in</h2>
+      <h2>Information we collect</h2>
       <p>
-        To see members-only albums, you sign in with Google. We get your name and email, nothing else. A cookie keeps
-        you signed in, and an officer approves each new account.
+        You can browse this website without an account. It does not use advertising or analytics tools. If you sign in
+        with Google to view members-only photo albums, we receive your name and email address from your Google account.
+        We do not receive your Google password.
       </p>
     </section>
 
     <section>
-      <h2>Your info</h2>
+      <h2>How we use it</h2>
       <p>
-        We only use it to decide who can see the albums. We never sell it or share it, and it is kept safe by the
-        services that run this site.
+        We use this information to verify your account and decide who may view members-only albums. A JSA officer
+        reviews each new account before it is approved. We do not sell your information. It is shared only with the
+        service providers that host the website and handle sign-in.
       </p>
     </section>
 
     <section>
-      <h2>Want it gone?</h2>
+      <h2>Cookies</h2>
+      <p>Signing in sets a cookie that keeps you signed in. It is removed when you sign out.</p>
+    </section>
+
+    <section>
+      <h2>Contact</h2>
       <p>
-        Email <a href={`mailto:${email}`}>{email}</a> and we will delete your account.
+        To request a copy of your information or the deletion of your account, email{" "}
+        <a href={`mailto:${email}`}>{email}</a>.
       </p>
     </section>
   </main>
@@ -66,10 +72,6 @@ import { email } from "../data/contact";
     margin: 6px 0 20px;
     color: var(--color-muted);
     font-size: 14px;
-  }
-
-  .privacy__intro {
-    font-size: 17px;
   }
 
   .privacy section {
