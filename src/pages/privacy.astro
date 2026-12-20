@@ -1,0 +1,99 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { email } from "../data/contact";
+---
+
+<BaseLayout
+  title="Privacy | Cal Poly JSA"
+  description="What the Cal Poly Japanese Student Association website collects and why."
+  responsive
+>
+  <main class="privacy">
+    <h1>Privacy</h1>
+    <p class="privacy__updated">Last updated December 2026</p>
+
+    <p>
+      This is the website of the Cal Poly Japanese Student Association (JSA), run by student volunteers. This page says
+      what the site collects and what we do with it.
+    </p>
+
+    <h2>Browsing the site</h2>
+    <p>
+      You can read every page without signing in. The site does not run ads and does not use analytics or tracking
+      tools.
+    </p>
+
+    <h2>Signing in</h2>
+    <p>
+      Some photo albums are for JSA members only. To see them you sign in with a Google account. When you do, we receive
+      your name and email address from Google, and your profile picture if Google shares one. We never see your Google
+      password.
+    </p>
+    <p>
+      We store that information, along with whether your account has been approved, so we can decide who gets access to
+      the members-only albums. A JSA officer reviews each new account before it can see them.
+    </p>
+
+    <h2>Cookies</h2>
+    <p>
+      Signing in sets a cookie in your browser that keeps you signed in. It is used only for that. Signing out removes
+      it.
+    </p>
+
+    <h2>Who has your information</h2>
+    <p>
+      Sign-in and account data are kept with our hosting providers, Supabase and Cloudflare, and sign-in itself runs
+      through Google. We do not sell your information or share it with anyone else, and only JSA officers who manage
+      member access can see it.
+    </p>
+
+    <h2>Questions or removing your account</h2>
+    <p>
+      To see what we have about you or have your account deleted, email us at
+      <a href={`mailto:${email}`}>{email}</a>.
+    </p>
+  </main>
+</BaseLayout>
+
+<style>
+  .privacy {
+    width: min(720px, 100% - 48px);
+    margin: 0 auto;
+    padding: 64px 0 24px;
+    color: var(--color-text-soft);
+    font-size: 16px;
+    font-weight: var(--weight-light);
+    line-height: 1.7;
+  }
+
+  .privacy h1 {
+    color: var(--color-ink);
+    font-family: var(--font-title);
+    font-size: 40px;
+    font-weight: var(--weight-regular);
+    line-height: 1.2;
+  }
+
+  .privacy__updated {
+    margin: 6px 0 28px;
+    color: var(--color-muted);
+    font-size: 14px;
+  }
+
+  .privacy h2 {
+    margin: 32px 0 6px;
+    color: var(--color-ink);
+    font-size: 20px;
+    font-weight: var(--weight-semibold);
+  }
+
+  .privacy p + p {
+    margin-top: 12px;
+  }
+
+  .privacy a {
+    color: var(--color-maroon);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+</style>
