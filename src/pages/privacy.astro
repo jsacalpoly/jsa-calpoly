@@ -1,0 +1,93 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { email } from "../data/contact";
+---
+
+<BaseLayout
+  title="Privacy Policy | Cal Poly JSA"
+  description="What personal information the Cal Poly Japanese Student Association website collects and how it is used."
+  responsive
+>
+  <main class="privacy">
+    <h1>Privacy Policy</h1>
+    <p class="privacy__updated">Last updated December 19, 2026</p>
+    <p class="privacy__intro">
+      This policy explains what personal information the Cal Poly Japanese Student Association (JSA) website collects
+      and how it is used.
+    </p>
+
+    <section>
+      <h2>Information we collect</h2>
+      <p>
+        You can browse this website without an account. It does not use advertising or analytics tools. If you sign in
+        with Google to view members-only photo albums, we receive your name and email address from your Google account.
+        We do not receive your Google password.
+      </p>
+    </section>
+
+    <section>
+      <h2>How we use it</h2>
+      <p>
+        We use this information to verify your account and decide who may view members-only albums. A JSA officer
+        reviews each new account before it is approved. We do not sell your information. It is shared only with the
+        service providers that host the website and handle sign-in.
+      </p>
+    </section>
+
+    <section>
+      <h2>Cookies</h2>
+      <p>Signing in sets a cookie that keeps you signed in. It is removed when you sign out.</p>
+    </section>
+
+    <section>
+      <h2>Contact</h2>
+      <p>
+        To request a copy of your information or the deletion of your account, email{" "}
+        <a href={`mailto:${email}`}>{email}</a>.
+      </p>
+    </section>
+  </main>
+</BaseLayout>
+
+<style>
+  .privacy {
+    width: min(720px, 100% - 48px);
+    margin: 0 auto;
+    padding: 64px 0 24px;
+    color: var(--color-text-soft);
+    font-size: 16px;
+    font-weight: var(--weight-light);
+    line-height: 1.7;
+  }
+
+  .privacy h1 {
+    color: var(--color-ink);
+    font-family: var(--font-title);
+    font-size: 40px;
+    font-weight: var(--weight-regular);
+    line-height: 1.2;
+  }
+
+  .privacy__updated {
+    margin: 6px 0 20px;
+    color: var(--color-muted);
+    font-size: 14px;
+  }
+
+  .privacy section {
+    margin-top: 32px;
+  }
+
+  .privacy h2 {
+    margin-bottom: 6px;
+    color: var(--color-ink);
+    font-size: 20px;
+    font-weight: var(--weight-semibold);
+  }
+
+  .privacy a {
+    color: var(--color-maroon);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+</style>
