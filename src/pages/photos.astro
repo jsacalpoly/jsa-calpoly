@@ -12,8 +12,15 @@ import blossom from "../assets/eras/blossom.png";
 const events = (await getCollection("events")).sort(
   (a, b) => b.data.date.getTime() - a.data.date.getTime() || a.data.title.localeCompare(b.data.title),
 );
-const [featured] = events;
-const { Content: FeaturedBody } = await render(featured);
+const [latest] = events;
+const { Content: LatestBody } = await render(latest);
+
+// Albums marked `featured: true` get their own section above the rest. Keep it to a handful so it stays a highlight.
+const MAX_FEATURED = 5;
+const featuredEvents = events.filter((event) => event.data.featured);
+if (featuredEvents.length > MAX_FEATURED) {
+  throw new Error(`Feature at most ${MAX_FEATURED} albums; ${featuredEvents.length} are marked featured: true.`);
+}
 
 // "11.7.26", written after the title. Dates are stored as UTC midnight, so read them back in UTC.
 const dateLabel = (event: (typeof events)[number]) => {
@@ -27,6 +34,22 @@ const dateLabel = (event: (typeof events)[number]) => {
 const heights = [200, 262, 320, 220, 280, 240, 300, 210];
 const tilts = [-3, 2.2, -1.4, 3.4, -2.6, 1.2, -3.6, 2.6, -0.8, 1.8];
 const hash = (text: string) => [...text].reduce((total, char) => (total * 31 + char.charCodeAt(0)) >>> 0, 7);
+
+// The featured row is laid out by hand: a gentle fan of tilts, the middle print a little lower, tape on all but the first.
+const featuredTilts = [-1.6, 1.2, -1.2, 1.6, -0.8];
+const featuredHeights = [220, 250, 236, 230, 244];
+const featuredPolaroids = await Promise.all(
+  featuredEvents.map(async (event, i) => {
+    const { Content } = await render(event);
+    return {
+      event,
+      Content,
+      photoHeight: featuredHeights[i % featuredHeights.length],
+      tilt: featuredTilts[i % featuredTilts.length],
+      tape: i > 0,
+    };
+  }),
+);
 
 const polaroids = await Promise.all(
   events.map(async (event) => {
@@ -78,36 +101,81 @@ const galleryBlossoms = [
         </span>
       </p>
       <span class="top__title-rule"></span>
+    </div>
+  </section>
 
-      <!-- The latest album as a big taped polaroid -->
+  <!-- Featured albums: a few hand-picked ones, set with `featured: true` in the album's file -->
+  {featuredPolaroids.length > 0 && (
+    <section class="featured" aria-labelledby="featured-title">
+      <div class="featured__stage">
+        <div class="panel__heading">
+          <span class="panel__jp" data-rise style="--delay: 0ms">
+            注目
+          </span>
+          <h2 class="panel__title" id="featured-title" data-rise style="--delay: 90ms">
+            Featured albums
+          </h2>
+          <p class="panel__count" data-rise style="--delay: 180ms">
+            A few of our favorites
+          </p>
+          <div class="panel__divider" data-rise style="--delay: 270ms">
+            <span class="panel__line panel__line--left" />
+            <Image src={ornament} alt="" width={34} height={40} />
+            <span class="panel__line panel__line--right" />
+          </div>
+        </div>
+
+        <div class="featured__row">
+          {featuredPolaroids.map(({ event, Content, photoHeight, tilt, tape }, i) => (
+            <Polaroid
+              title={event.data.title}
+              dateLabel={dateLabel(event)}
+              cover={event.data.cover}
+              album={event.data.album}
+              tilt={tilt}
+              photoHeight={photoHeight}
+              tape={tape}
+              delay={i * 80}
+            >
+              <Content />
+            </Polaroid>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <!-- Latest album: the newest one as a big taped polaroid -->
+  <section class="latest-section">
+    <div class="latest-stage">
       <div class="latest">
         <span class="latest__tape"></span>
         <div class="latest__photo">
           <Image
-            src={featured.data.cover}
-            alt={`Photos from ${featured.data.title}`}
+            src={latest.data.cover}
+            alt={`Photos from ${latest.data.title}`}
             width={1016}
             height={680}
             quality={85}
           />
         </div>
         <p class="latest__caption">
-          {featured.data.title}
-          {dateLabel(featured) && <span>{dateLabel(featured)}</span>}
+          {latest.data.title}
+          {dateLabel(latest) && <span>{dateLabel(latest)}</span>}
         </p>
       </div>
 
       <div class="top__copy">
         <h2 class="top__album-title">
-          {featured.data.title}
-          {dateLabel(featured) && <span>{dateLabel(featured)}</span>}
+          {latest.data.title}
+          {dateLabel(latest) && <span>{dateLabel(latest)}</span>}
         </h2>
         <div class="top__album-text">
-          <FeaturedBody />
+          <LatestBody />
         </div>
         <p class="note">Please add any photos you took!!</p>
-        {featured.data.album && (
-          <a class="top__button" href={featured.data.album} target="_blank" rel="noopener noreferrer">
+        {latest.data.album && (
+          <a class="top__button" href={latest.data.album} target="_blank" rel="noopener noreferrer">
             Open album
             <svg
               width="18"
@@ -479,11 +547,12 @@ const galleryBlossoms = [
   .top__stage {
     position: relative;
     width: var(--page-width);
-    height: 640px;
+    height: 164px;
     margin-inline: auto;
   }
 
-  .top__stage > :not(.drift) {
+  .top__stage > :not(.drift),
+  .latest-stage > :not(.drift) {
     position: absolute;
   }
 
@@ -537,9 +606,46 @@ const galleryBlossoms = [
     transform-origin: left;
   }
 
+  /* ---------- Featured albums ---------- */
+  .featured {
+    position: relative;
+    padding: 12px 0 70px;
+    background: var(--color-gray-bg);
+  }
+
+  .featured__stage {
+    width: var(--page-width);
+    margin-inline: auto;
+  }
+
+  /* Three (up to five) prints in a row; the middle ones sit a little lower so they do not line up. */
+  .featured__row {
+    display: flex;
+    justify-content: center;
+    gap: 74px;
+    padding-top: 6px;
+  }
+
+  .featured__row > :global(.polaroid:nth-child(even)) {
+    margin-top: 14px;
+  }
+
+  /* ---------- Latest album ---------- */
+  .latest-section {
+    position: relative;
+    background: var(--color-gray-bg);
+  }
+
+  .latest-stage {
+    position: relative;
+    width: var(--page-width);
+    height: 500px;
+    margin-inline: auto;
+  }
+
   .latest {
     left: 170px;
-    top: 150px;
+    top: 24px;
     width: 540px;
     padding: 18px 16px 50px;
     background: var(--color-white);
@@ -597,7 +703,7 @@ const galleryBlossoms = [
 
   .top__copy {
     left: 780px;
-    top: 190px;
+    top: 64px;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -846,11 +952,44 @@ const galleryBlossoms = [
       align-items: center;
       width: auto;
       height: auto;
-      padding: 24px 24px 36px;
+      padding: 24px 24px 12px;
     }
 
-    .top__stage > :not(.drift) {
+    .latest-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: auto;
+      height: auto;
+      padding: 0 24px 36px;
+    }
+
+    .top__stage > :not(.drift),
+    .latest-stage > :not(.drift) {
       position: relative;
+    }
+
+    /* Featured albums: one print per row, centered, with the same tilt. */
+    .featured {
+      padding: 10px 24px 28px;
+    }
+
+    .featured__stage {
+      width: auto;
+    }
+
+    .featured__row {
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .featured__row > :global(.polaroid) {
+      width: min(100%, 260px);
+    }
+
+    .featured__row > :global(.polaroid:nth-child(even)) {
+      margin-top: 0;
     }
 
     .top__stage > .top__branch {
@@ -948,7 +1087,8 @@ const galleryBlossoms = [
       display: none;
     }
 
-    .top__stage > :global(.drift) {
+    .top__stage > :global(.drift),
+    .latest-stage > :global(.drift) {
       display: none;
     }
 
