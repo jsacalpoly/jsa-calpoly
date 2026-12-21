@@ -3,7 +3,7 @@ import { getSupabase } from "../lib/supabase";
 // Decides what the Photos page shows: the sign-in card, a "waiting for approval" note, or the albums themselves.
 // The links to the private albums are only ever sent to approved people, so the blur on the page is just for looks.
 
-type State = "loading" | "signed-out" | "pending" | "approved";
+type State = "loading" | "signed-out" | "name" | "pending" | "approved";
 
 const gate = document.querySelector<HTMLElement>("[data-gate]");
 const content = document.querySelector<HTMLElement>("[data-gate-content]");
@@ -57,6 +57,28 @@ document.querySelectorAll<HTMLElement>("[data-gate-signout]").forEach((button) =
   }),
 );
 
+// The name form: saved through a database function, then the page carries on as normal.
+const nameForm = document.querySelector<HTMLFormElement>("[data-name-form]");
+nameForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!supabase) return;
+  const data = new FormData(nameForm);
+  const submit = nameForm.querySelector<HTMLButtonElement>("button[type=submit]");
+  const message = document.querySelector<HTMLElement>("[data-name-error]");
+  if (submit) submit.disabled = true;
+  if (message) message.hidden = true;
+  const { error } = await supabase.rpc("set_my_name", {
+    first: String(data.get("first") ?? ""),
+    last: String(data.get("last") ?? ""),
+  });
+  if (submit) submit.disabled = false;
+  if (error) {
+    if (message) message.hidden = false;
+    return;
+  }
+  await run();
+});
+
 // Private albums: each "Open album" button carries the album's name, and gets its link once we know it may.
 const showAlbumLinks = async () => {
   if (!supabase) return;
@@ -88,7 +110,11 @@ const run = async () => {
   if (new URLSearchParams(location.search).has("code")) history.replaceState(null, "", location.pathname);
 
   const loadProfile = () =>
-    supabase.from("profiles").select("status, full_name").eq("id", session.user.id).maybeSingle();
+    supabase
+      .from("profiles")
+      .select("status, full_name, first_name, last_name")
+      .eq("id", session.user.id)
+      .maybeSingle();
   let { data: profile } = await loadProfile();
   if (!profile) {
     // Signed in before the tables existed, or an admin removed the request: ask for access again.
@@ -97,6 +123,12 @@ const run = async () => {
   }
   const name = profile?.full_name || session.user.email || "";
   document.querySelectorAll<HTMLElement>("[data-gate-name]").forEach((el) => (el.textContent = name));
+
+  // Everyone gives a first and last name once, before anything else.
+  if (!profile?.first_name?.trim() || !profile?.last_name?.trim()) {
+    setState("name");
+    return;
+  }
 
   if (profile?.status === "approved" || profile?.status === "admin") {
     await showAlbumLinks();

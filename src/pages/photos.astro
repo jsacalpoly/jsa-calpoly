@@ -379,6 +379,39 @@ const galleryBlossoms = [
             </p>
           </div>
 
+          <!-- Signed in, but we still need a first and last name -->
+          <div class="gate__panel" data-panel="name">
+            <h2 class="gate__title">What’s your name?</h2>
+            <p class="gate__text">Enter your first and last name so a board member knows who you are.</p>
+            <form class="gate__form" data-name-form>
+              <input
+                type="text"
+                name="first"
+                placeholder="First name"
+                autocomplete="given-name"
+                maxlength="60"
+                required
+              />
+              <input
+                type="text"
+                name="last"
+                placeholder="Last name"
+                autocomplete="family-name"
+                maxlength="60"
+                required
+              />
+              <button class="gate__button" type="submit">
+                Continue
+              </button>
+            </form>
+            <p class="gate__error" data-name-error hidden>
+              Couldn’t save that. Please try again.
+            </p>
+            <button class="gate__link" type="button" data-gate-signout>
+              Sign out
+            </button>
+          </div>
+
           <!-- Signed in, waiting for a board member -->
           <div class="gate__panel" data-panel="pending">
             <h2 class="gate__title">Almost there</h2>
@@ -1134,6 +1167,7 @@ const galleryBlossoms = [
 
   .gate[data-state="signed-out"] .gate__panel[data-panel="signed-out"],
   .gate[data-state="pending"] .gate__panel[data-panel="pending"],
+  .gate[data-state="name"] .gate__panel[data-panel="name"],
   .gate[data-state="loading"] .gate__panel[data-panel="signed-out"] {
     display: flex;
   }
@@ -1203,6 +1237,28 @@ const galleryBlossoms = [
   .gate__button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+  }
+
+  .gate__form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .gate__form input {
+    padding: 12px 16px;
+    border: 1px solid #dadce0;
+    border-radius: 999px;
+    background: var(--color-white);
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 15px;
+  }
+
+  .gate__form input:focus-visible {
+    outline: 2px solid var(--color-green);
+    outline-offset: 1px;
   }
 
   .gate__error {

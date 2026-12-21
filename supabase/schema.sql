@@ -170,3 +170,31 @@ drop trigger if exists keep_one_admin on public.profiles;
 create trigger keep_one_admin
   before update or delete on public.profiles
   for each row execute function public.keep_one_admin();
+
+-- 10. First and last name, entered by the person after their first Google sign-in --------------------------------
+-- Done through a function (not a direct update) so nobody can use it to touch their own status.
+
+alter table public.profiles add column if not exists first_name text;
+alter table public.profiles add column if not exists last_name text;
+
+create or replace function public.set_my_name(first text, last text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  f text := btrim(coalesce(first, ''));
+  l text := btrim(coalesce(last, ''));
+begin
+  if f = '' or l = '' or length(f) > 60 or length(l) > 60 then
+    raise exception 'Enter a first and last name.';
+  end if;
+  update public.profiles
+  set first_name = f, last_name = l, full_name = f || ' ' || l
+  where id = (select auth.uid());
+end;
+$$;
+
+revoke execute on function public.set_my_name(text, text) from public, anon;
+grant execute on function public.set_my_name(text, text) to authenticated;
