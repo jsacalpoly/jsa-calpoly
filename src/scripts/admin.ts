@@ -11,6 +11,7 @@ interface Person {
   full_name: string | null;
   status: Status;
   created_at: string;
+  locked_admin: boolean;
 }
 
 const tabs: Record<Status, { title: string; desc: string; dateHeading: string; datePrefix: string; empty: string }> = {
@@ -138,7 +139,10 @@ const actionsFor = (person: Person, adminCount: number) => {
     ];
   }
   const demote = makeButton("Demote", "plain", () => change(person, "approved"));
-  if (adminCount <= 1) {
+  if (person.locked_admin) {
+    demote.disabled = true;
+    demote.title = "This admin is locked.";
+  } else if (adminCount <= 1) {
     demote.disabled = true;
     demote.title = "There must always be at least one admin.";
   }
@@ -206,12 +210,15 @@ const start = async (client: SupabaseClient) => {
   if (profile?.status !== "admin") return goHome();
   me = session.user.id;
 
-  const { data, error } = await client
-    .from("profiles")
-    .select("id, email, full_name, status, created_at")
-    .order("created_at", { ascending: true });
-  if (error || !data) return goHome();
-  people = data as Person[];
+  const columns = "id, email, full_name, status, created_at";
+  const load = (select: string) => client.from("profiles").select(select).order("created_at", { ascending: true });
+  let result = await load(`${columns}, locked_admin`);
+  // The locked_admin column only exists after the latest supabase/schema.sql has been run. Carry on without it.
+  if (result.error) result = await load(columns);
+  if (result.error || !result.data) return goHome();
+  people = (result.data as unknown as Partial<Person>[]).map(
+    (person) => ({ locked_admin: false, ...person }) as Person,
+  );
 
   $("[data-admin-email]").textContent = session.user.email ?? "";
   $("[data-admin-signout]").addEventListener("click", async () => {

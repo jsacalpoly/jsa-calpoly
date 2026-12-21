@@ -198,3 +198,35 @@ $$;
 
 revoke execute on function public.set_my_name(text, text) from public, anon;
 grant execute on function public.set_my_name(text, text) to authenticated;
+
+-- 11. Admins who can never be demoted or removed -----------------------------
+-- Set by hand in the SQL Editor (the site cannot change it), e.g.:
+--   update public.profiles set locked_admin = true where email = 'you@gmail.com';
+-- To unlock someone, set it back to false in the SQL Editor, then demote them.
+
+alter table public.profiles add column if not exists locked_admin boolean not null default false;
+
+create or replace function public.keep_one_admin()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.locked_admin then
+    -- The lock itself can only be changed from the SQL Editor (not from the API), never through the site.
+    if tg_op = 'UPDATE' and new.locked_admin is distinct from old.locked_admin and session_user in ('postgres', 'supabase_admin') then
+      return new;
+    end if;
+    if tg_op = 'DELETE' or new.status <> 'admin' or new.locked_admin is distinct from old.locked_admin then
+      raise exception 'This admin is locked and cannot be demoted or removed.';
+    end if;
+  end if;
+  if old.status = 'admin' and (tg_op = 'DELETE' or new.status <> 'admin') then
+    if not exists (select 1 from public.profiles where status = 'admin' and id <> old.id) then
+      raise exception 'There must always be at least one admin.';
+    end if;
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$$;
