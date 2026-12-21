@@ -26,6 +26,7 @@ title: "Pismo!"
 date: 2026-11-07
 cover: ../../assets/events/pismo-2026.jpg
 album: https://photos.app.goo.gl/JeKWkxqGPSBRFiBp6 # the Google Photos album
+featured: true # optional: shows it in the "Featured albums" row at the top (keep it to 3-5)
 ---
 
 this weekend jsa took a trip down to pismo beach!!
