@@ -1057,20 +1057,46 @@ const galleryBlossoms = [
 
   /* Locked and folded up: only the top of the page shows, then it is cut off under the blur. */
   .gate:not([data-state="approved"])[data-open="false"] .gate__content {
-    max-height: 600px;
+    max-height: 640px;
     overflow: hidden;
     /* The last stretch fades into the page instead of ending on a hard edge. */
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 170px), transparent);
+    mask-image: linear-gradient(
+      to bottom,
+      #000 calc(100% - 280px),
+      rgb(0 0 0 / 0.86) calc(100% - 230px),
+      rgb(0 0 0 / 0.6) calc(100% - 170px),
+      rgb(0 0 0 / 0.3) calc(100% - 110px),
+      rgb(0 0 0 / 0.1) calc(100% - 55px),
+      transparent 100%
+    );
   }
 
   .gate__veil {
     position: absolute;
-    inset: 0;
+    /* Starts a little above the albums, so the blur is already strong by the time the first album begins. */
+    inset: -70px 0 0;
     pointer-events: none;
-    backdrop-filter: blur(14px);
-    background: color-mix(in srgb, var(--color-gray-bg) 45%, transparent);
-    /* The blur eases in at the top and out at the bottom, so it blends with the page around it. */
-    mask-image: linear-gradient(to bottom, transparent, #000 150px, #000 calc(100% - 170px), transparent);
+    backdrop-filter: blur(40px);
+    background: color-mix(in srgb, var(--color-gray-bg) 62%, transparent);
+    /* The blur eases in at the top and out at the bottom. Many small steps follow a smooth curve, so there is no
+       visible line where it starts or stops. */
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      rgb(0 0 0 / 0.04) 24px,
+      rgb(0 0 0 / 0.15) 54px,
+      rgb(0 0 0 / 0.38) 90px,
+      rgb(0 0 0 / 0.68) 126px,
+      rgb(0 0 0 / 0.9) 156px,
+      #000 190px,
+      #000 calc(100% - 265px),
+      rgb(0 0 0 / 0.9) calc(100% - 216px),
+      rgb(0 0 0 / 0.68) calc(100% - 168px),
+      rgb(0 0 0 / 0.38) calc(100% - 120px),
+      rgb(0 0 0 / 0.15) calc(100% - 72px),
+      rgb(0 0 0 / 0.04) calc(100% - 32px),
+      transparent 100%
+    );
   }
 
   .gate[data-state="approved"] .gate__veil,
@@ -1492,7 +1518,7 @@ const galleryBlossoms = [
     }
 
     .gate:not([data-state="approved"])[data-open="false"] .gate__content {
-      max-height: 520px;
+      max-height: 540px;
     }
 
     .gate__card {
