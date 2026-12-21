@@ -1078,7 +1078,7 @@ const galleryBlossoms = [
     pointer-events: none;
     backdrop-filter: blur(40px);
     background: color-mix(in srgb, var(--color-gray-bg) 62%, transparent);
-    /* The blur eases in at the top and out at the bottom. Many small steps follow a smooth curve, so there is no
+    /* The blur eases in at the top and stays at full strength to the bottom. Many small steps follow a smooth curve, so there is no
        visible line where it starts or stops. */
     mask-image: linear-gradient(
       to bottom,
@@ -1088,14 +1088,7 @@ const galleryBlossoms = [
       rgb(0 0 0 / 0.38) 90px,
       rgb(0 0 0 / 0.68) 126px,
       rgb(0 0 0 / 0.9) 156px,
-      #000 190px,
-      #000 calc(100% - 265px),
-      rgb(0 0 0 / 0.9) calc(100% - 216px),
-      rgb(0 0 0 / 0.68) calc(100% - 168px),
-      rgb(0 0 0 / 0.38) calc(100% - 120px),
-      rgb(0 0 0 / 0.15) calc(100% - 72px),
-      rgb(0 0 0 / 0.04) calc(100% - 32px),
-      transparent 100%
+      #000 190px
     );
   }
 
