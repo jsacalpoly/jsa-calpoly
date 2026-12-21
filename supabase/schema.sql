@@ -107,3 +107,11 @@ create policy "Approved members read album links"
   on public.albums for select
   to authenticated
   using (public.is_approved());
+
+-- 6. Let signed-in people reach the tables -----------------------------------
+-- Newer Supabase projects do not open new tables to the API by default. The access rules above still decide
+-- which rows each person can see; visitors who are not signed in get no access at all.
+
+grant select on public.albums to authenticated;
+grant select on public.profiles to authenticated;
+grant update (status) on public.profiles to authenticated;
