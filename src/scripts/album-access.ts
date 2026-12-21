@@ -87,11 +87,14 @@ const run = async () => {
   // Coming back from Google, the address still carries the sign-in code. Tidy it away.
   if (new URLSearchParams(location.search).has("code")) history.replaceState(null, "", location.pathname);
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("status, full_name")
-    .eq("id", session.user.id)
-    .single();
+  const loadProfile = () =>
+    supabase.from("profiles").select("status, full_name").eq("id", session.user.id).maybeSingle();
+  let { data: profile } = await loadProfile();
+  if (!profile) {
+    // Signed in before the tables existed, or an admin removed the request: ask for access again.
+    await supabase.rpc("ensure_profile");
+    ({ data: profile } = await loadProfile());
+  }
   const name = profile?.full_name || session.user.email || "";
   document.querySelectorAll<HTMLElement>("[data-gate-name]").forEach((el) => (el.textContent = name));
 

@@ -1,0 +1,34 @@
+import { hasStoredSession } from "../lib/session-hint";
+
+// The account links in the footer: "Sign in" for visitors, "Sign out" once signed in, and "Admin" for admins.
+// Visitors who never signed in see "Sign in" straight away and nothing else loads.
+
+const signIn = document.querySelector<HTMLElement>("[data-account-signin]");
+const signOut = document.querySelector<HTMLElement>("[data-account-signout]");
+const admin = document.querySelector<HTMLElement>("[data-account-admin]");
+
+const loadSupabase = async () => (await import("../lib/supabase")).getSupabase();
+
+signOut?.addEventListener("click", async () => {
+  await (await loadSupabase())?.auth.signOut();
+  location.reload();
+});
+
+const run = async () => {
+  if (!hasStoredSession()) return;
+  // Signed in as far as this browser knows: do not flash "Sign in" while we check.
+  if (signIn) signIn.hidden = true;
+
+  const supabase = await loadSupabase();
+  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  if (!supabase || !session) {
+    if (signIn) signIn.hidden = false;
+    return;
+  }
+
+  const { data: profile } = await supabase.from("profiles").select("status").eq("id", session.user.id).maybeSingle();
+  if (signOut) signOut.hidden = false;
+  if (admin) admin.hidden = profile?.status !== "admin";
+};
+
+void run();
