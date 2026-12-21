@@ -332,7 +332,8 @@ const galleryBlossoms = [
       </div>
 
       <!-- The blur, and the card that sits on top of it -->
-      <div class="gate__veil" data-gate-veil>
+      <div class="gate__veil" data-gate-veil aria-hidden="true"></div>
+      <div class="gate__card-slot">
         <section class="gate__card" aria-labelledby="gate-title">
           <!-- Signed out -->
           <div class="gate__panel" data-panel="signed-out">
@@ -1056,37 +1057,43 @@ const galleryBlossoms = [
 
   /* Locked and folded up: only the top of the page shows, then it is cut off under the blur. */
   .gate:not([data-state="approved"])[data-open="false"] .gate__content {
-    max-height: 780px;
+    max-height: 600px;
     overflow: hidden;
+    /* The last stretch fades into the page instead of ending on a hard edge. */
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 170px), transparent);
   }
 
   .gate__veil {
     position: absolute;
     inset: 0;
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    padding: 0 24px;
+    pointer-events: none;
     backdrop-filter: blur(14px);
-    background: linear-gradient(
-      to bottom,
-      color-mix(in srgb, var(--color-gray-bg) 25%, transparent),
-      color-mix(in srgb, var(--color-gray-bg) 80%, transparent)
-    );
+    background: color-mix(in srgb, var(--color-gray-bg) 45%, transparent);
+    /* The blur eases in at the top and out at the bottom, so it blends with the page around it. */
+    mask-image: linear-gradient(to bottom, transparent, #000 150px, #000 calc(100% - 170px), transparent);
   }
 
   .gate[data-state="approved"] .gate__veil,
+  .gate[data-state="approved"] .gate__card-slot,
   .gate[data-state="approved"] .gate__toggle {
     display: none;
   }
 
-  /* The card follows you down the page while the blurred albums scroll behind it. */
+  /* Only groups the card; the card positions itself against .gate__body. */
+  .gate__card-slot {
+    display: contents;
+  }
+
+  /* The card stays where it is on the page and scrolls away with it. It sits above the veil's mask so it
+     never fades. */
   .gate__card {
-    position: sticky;
-    top: 110px;
-    width: 100%;
+    position: absolute;
+    top: 90px;
+    left: 50%;
+    z-index: 2;
+    width: calc(100% - 48px);
     max-width: 460px;
-    margin-top: 70px;
+    translate: -50% 0;
     padding: 36px 36px 32px;
     border-radius: 14px;
     background: var(--color-white);
@@ -1485,12 +1492,11 @@ const galleryBlossoms = [
     }
 
     .gate:not([data-state="approved"])[data-open="false"] .gate__content {
-      max-height: 640px;
+      max-height: 520px;
     }
 
     .gate__card {
-      top: 80px;
-      margin-top: 40px;
+      top: 60px;
       padding: 26px 22px 24px;
     }
 
