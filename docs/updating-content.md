@@ -39,7 +39,13 @@ album: https://photos.app.goo.gl/JeKWkxqGPSBRFiBp6 # only for featured albums
 featured: true
 ```
 
-**Approving a member.** When someone signs in for the first time they are `pending`. To let them in, open **Table Editor → profiles** in Supabase and change their `status` to `approved` (or `admin`).
+**Approving a member.** When someone signs in for the first time they are _pending_ and cannot open the albums yet. Admins approve them on the admin page: sign in with the footer **Sign in** link, then open **Admin** in the footer (it only shows for admins). Under **Pending requests**, **Approve** lets them in and **Deny** removes the request. **Members** lists everyone who can open the albums, and **Admins** lists the people who can manage access. **Remove** takes a member's access away, and an admin can never demote the last admin.
+
+**Making the first admin.** The first admin is set once by hand, because only an admin can make another admin. Sign in on the Photos page once, then run this in the Supabase **SQL Editor** with your own email:
+
+```sql
+update public.profiles set status = 'admin' where email = 'you@gmail.com';
+```
 
 **Example: adding a project** (`src/content/projects/jseigakan.md`)
 
