@@ -15,7 +15,10 @@ signOut?.addEventListener("click", async () => {
 });
 
 const run = async () => {
-  if (!hasStoredSession()) return;
+  // Coming back from Google, the address carries a sign-in code that the Supabase client swaps for a session.
+  // That has to happen on whatever page Google sent you to, so load it for the code as well.
+  const returning = new URLSearchParams(location.search).has("code");
+  if (!hasStoredSession() && !returning) return;
   // Signed in as far as this browser knows: do not flash "Sign in" while we check.
   if (signIn) signIn.hidden = true;
 
@@ -25,6 +28,7 @@ const run = async () => {
     if (signIn) signIn.hidden = false;
     return;
   }
+  if (returning) history.replaceState(null, "", location.pathname + location.hash);
 
   const { data: profile } = await supabase.from("profiles").select("status").eq("id", session.user.id).maybeSingle();
   if (signOut) signOut.hidden = false;
