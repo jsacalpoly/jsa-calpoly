@@ -12,8 +12,15 @@ import blossom from "../assets/eras/blossom.png";
 const events = (await getCollection("events")).sort(
   (a, b) => b.data.date.getTime() - a.data.date.getTime() || a.data.title.localeCompare(b.data.title),
 );
-const [featured] = events;
-const { Content: FeaturedBody } = await render(featured);
+const [latest] = events;
+const { Content: LatestBody } = await render(latest);
+
+// Albums marked `featured: true` get their own section above the rest. Keep it to a handful so it stays a highlight.
+const MAX_FEATURED = 5;
+const featuredEvents = events.filter((event) => event.data.featured);
+if (featuredEvents.length > MAX_FEATURED) {
+  throw new Error(`Feature at most ${MAX_FEATURED} albums; ${featuredEvents.length} are marked featured: true.`);
+}
 
 // "11.7.26", written after the title. Dates are stored as UTC midnight, so read them back in UTC.
 const dateLabel = (event: (typeof events)[number]) => {
@@ -27,6 +34,22 @@ const dateLabel = (event: (typeof events)[number]) => {
 const heights = [200, 262, 320, 220, 280, 240, 300, 210];
 const tilts = [-3, 2.2, -1.4, 3.4, -2.6, 1.2, -3.6, 2.6, -0.8, 1.8];
 const hash = (text: string) => [...text].reduce((total, char) => (total * 31 + char.charCodeAt(0)) >>> 0, 7);
+
+// The featured row is laid out by hand: a gentle fan of tilts, the middle print a little lower, tape on all but the first.
+const featuredTilts = [-1.6, 1.2, -1.2, 1.6, -0.8];
+const featuredHeights = [220, 250, 236, 230, 244];
+const featuredPolaroids = await Promise.all(
+  featuredEvents.map(async (event, i) => {
+    const { Content } = await render(event);
+    return {
+      event,
+      Content,
+      photoHeight: featuredHeights[i % featuredHeights.length],
+      tilt: featuredTilts[i % featuredTilts.length],
+      tape: i > 0,
+    };
+  }),
+);
 
 const polaroids = await Promise.all(
   events.map(async (event) => {
@@ -78,174 +101,335 @@ const galleryBlossoms = [
         </span>
       </p>
       <span class="top__title-rule"></span>
-
-      <!-- The latest album as a big taped polaroid -->
-      <div class="latest">
-        <span class="latest__tape"></span>
-        <div class="latest__photo">
-          <Image
-            src={featured.data.cover}
-            alt={`Photos from ${featured.data.title}`}
-            width={1016}
-            height={680}
-            quality={85}
-          />
-        </div>
-        <p class="latest__caption">
-          {featured.data.title}
-          {dateLabel(featured) && <span>{dateLabel(featured)}</span>}
-        </p>
-      </div>
-
-      <div class="top__copy">
-        <h2 class="top__album-title">
-          {featured.data.title}
-          {dateLabel(featured) && <span>{dateLabel(featured)}</span>}
-        </h2>
-        <div class="top__album-text">
-          <FeaturedBody />
-        </div>
-        <p class="note">Please add any photos you took!!</p>
-        {featured.data.album && (
-          <a class="top__button" href={featured.data.album} target="_blank" rel="noopener noreferrer">
-            Open album
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M7 17L17 7M9 7h8v8" />
-            </svg>
-          </a>
-        )}
-      </div>
-
-      <div class="drift" data-drift aria-hidden="true">
-        {topBlossoms.map(([left, top, rot, opacity, size]) => (
-          <Image
-            class="drift__blossom"
-            style={`left:${left}px; top:${top}px; width:${size}px; --rot:${rot}deg; opacity:${opacity};`}
-            src={blossom}
-            alt=""
-            width={size * 2}
-            height={Math.round(size * 2 * (154 / 152))}
-          />
-        ))}
-      </div>
     </div>
   </section>
 
-  <!-- All albums -->
-  <section class="gallery">
-    <div class="gallery__stage">
-      <div class="drift" data-drift aria-hidden="true">
-        {galleryBlossoms.map(([left, top, rot, opacity, size]) => (
-          <Image
-            class="drift__blossom"
-            style={`left:${left}px; top:${top}px; width:${size}px; --rot:${rot}deg; opacity:${opacity};`}
-            src={blossom}
-            alt=""
-            width={size * 2}
-            height={Math.round(size * 2 * (154 / 152))}
-          />
-        ))}
-      </div>
-
-      <div class="gallery__inner">
+  <!-- Featured albums: a few hand-picked ones, set with `featured: true` in the album's file -->
+  {featuredPolaroids.length > 0 && (
+    <section class="featured" aria-labelledby="featured-title">
+      <div class="featured__stage">
         <div class="panel__heading">
           <span class="panel__jp" data-rise style="--delay: 0ms">
-            写真
+            注目
           </span>
-          <h2 class="panel__title" data-rise style="--delay: 90ms">
-            All albums
+          <h2 class="panel__title" id="featured-title" data-rise style="--delay: 90ms">
+            Featured albums
           </h2>
           <p class="panel__count" data-rise style="--delay: 180ms">
-            {events.length} albums, newest first
+            A few of our favorites
           </p>
           <div class="panel__divider" data-rise style="--delay: 270ms">
-            <span class="panel__line panel__line--left"></span>
+            <span class="panel__line panel__line--left" />
             <Image src={ornament} alt="" width={34} height={40} />
-            <span class="panel__line panel__line--right"></span>
+            <span class="panel__line panel__line--right" />
           </div>
         </div>
 
-        <div class="polaroids">
-          {columns.map((column, col) => (
-            <div class="polaroids__column">
-              {column.map(({ event, Content, photoHeight, tilt, tape }) => (
-                <Polaroid
-                  title={event.data.title}
-                  dateLabel={dateLabel(event)}
-                  cover={event.data.cover}
-                  album={event.data.album}
-                  tilt={tilt}
-                  photoHeight={photoHeight}
-                  tape={tape}
-                  delay={col * 80}
+        <div class="featured__row">
+          {featuredPolaroids.map(({ event, Content, photoHeight, tilt, tape }, i) => (
+            <Polaroid
+              title={event.data.title}
+              dateLabel={dateLabel(event)}
+              cover={event.data.cover}
+              album={event.data.album}
+              albumSlug={event.id}
+              tilt={tilt}
+              photoHeight={photoHeight}
+              tape={tape}
+              delay={i * 80}
+            >
+              <Content />
+            </Polaroid>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <!-- Everything below the featured row is for signed-in, approved members. Until then it sits under a blur with the
+       sign-in card on top (see src/scripts/album-access.ts). -->
+  <div class="gate" data-gate data-state="loading" data-open="false">
+    <div class="gate__body">
+      <div class="gate__content" data-gate-content inert>
+        <!-- Latest album: the newest one as a big taped polaroid -->
+        <section class="latest-section">
+          <div class="latest-stage">
+            <div class="latest">
+              <span class="latest__tape"></span>
+              <div class="latest__photo">
+                <Image
+                  src={latest.data.cover}
+                  alt={`Photos from ${latest.data.title}`}
+                  width={1016}
+                  height={680}
+                  quality={85}
+                />
+              </div>
+              <p class="latest__caption">
+                {latest.data.title}
+                {dateLabel(latest) && <span>{dateLabel(latest)}</span>}
+              </p>
+            </div>
+
+            <div class="top__copy">
+              <h2 class="top__album-title">
+                {latest.data.title}
+                {dateLabel(latest) && <span>{dateLabel(latest)}</span>}
+              </h2>
+              <div class="top__album-text">
+                <LatestBody />
+              </div>
+              <p class="note">Please add any photos you took!!</p>
+              {(latest.data.album || latest.id) && (
+                <a
+                  class="top__button"
+                  href={latest.data.album}
+                  data-album-slug={latest.data.album ? undefined : latest.id}
+                  hidden={!latest.data.album}
+                  target="_blank"
+                  rel="noopener noreferrer"
                 >
-                  <Content />
-                </Polaroid>
+                  Open album
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 17L17 7M9 7h8v8" />
+                  </svg>
+                </a>
+              )}
+            </div>
+
+            <div class="drift" data-drift aria-hidden="true">
+              {topBlossoms.map(([left, top, rot, opacity, size]) => (
+                <Image
+                  class="drift__blossom"
+                  style={`left:${left}px; top:${top}px; width:${size}px; --rot:${rot}deg; opacity:${opacity};`}
+                  src={blossom}
+                  alt=""
+                  width={size * 2}
+                  height={Math.round(size * 2 * (154 / 152))}
+                />
               ))}
             </div>
-          ))}
-        </div>
+          </div>
+        </section>
 
-        <!-- Phone: two staggered columns, with the rest tucked behind "Show all" -->
-        <div class="polaroids-m">
-          {phoneColumns.map((column, col) => (
-            <div class="polaroids-m__column">
-              {column
-                .filter(({ i }) => i < PHONE_SHOWN)
-                .map(({ item: { event, Content, photoHeight, tilt, tape } }) => (
-                  <Polaroid
-                    title={event.data.title}
-                    dateLabel={dateLabel(event)}
-                    cover={event.data.cover}
-                    album={event.data.album}
-                    tilt={tilt}
-                    photoHeight={photoHeight}
-                    tape={tape}
-                    delay={col * 80}
-                  >
-                    <Content />
-                  </Polaroid>
-                ))}
-              <div class="polaroids-m__more" hidden>
-                {column
-                  .filter(({ i }) => i >= PHONE_SHOWN)
-                  .map(({ item: { event, Content, photoHeight, tilt, tape } }) => (
-                    <Polaroid
-                      title={event.data.title}
-                      dateLabel={dateLabel(event)}
-                      cover={event.data.cover}
-                      album={event.data.album}
-                      tilt={tilt}
-                      photoHeight={photoHeight}
-                      tape={tape}
-                      delay={col * 80}
-                    >
-                      <Content />
-                    </Polaroid>
-                  ))}
-              </div>
+        <!-- All albums -->
+        <section class="gallery">
+          <div class="gallery__stage">
+            <div class="drift" data-drift aria-hidden="true">
+              {galleryBlossoms.map(([left, top, rot, opacity, size]) => (
+                <Image
+                  class="drift__blossom"
+                  style={`left:${left}px; top:${top}px; width:${size}px; --rot:${rot}deg; opacity:${opacity};`}
+                  src={blossom}
+                  alt=""
+                  width={size * 2}
+                  height={Math.round(size * 2 * (154 / 152))}
+                />
+              ))}
             </div>
-          ))}
-        </div>
-        {phoneAlbums.length > PHONE_SHOWN && (
-          <button class="gallery__more" type="button" data-show-more>
-            Show all {events.length} albums&nbsp;&nbsp;↓
-          </button>
-        )}
+
+            <div class="gallery__inner">
+              <div class="panel__heading">
+                <span class="panel__jp" data-rise style="--delay: 0ms">
+                  写真
+                </span>
+                <h2 class="panel__title" data-rise style="--delay: 90ms">
+                  All albums
+                </h2>
+                <p class="panel__count" data-rise style="--delay: 180ms">
+                  {events.length} albums, newest first
+                </p>
+                <div class="panel__divider" data-rise style="--delay: 270ms">
+                  <span class="panel__line panel__line--left"></span>
+                  <Image src={ornament} alt="" width={34} height={40} />
+                  <span class="panel__line panel__line--right"></span>
+                </div>
+              </div>
+
+              <div class="polaroids">
+                {columns.map((column, col) => (
+                  <div class="polaroids__column">
+                    {column.map(({ event, Content, photoHeight, tilt, tape }) => (
+                      <Polaroid
+                        title={event.data.title}
+                        dateLabel={dateLabel(event)}
+                        cover={event.data.cover}
+                        album={event.data.album}
+                        albumSlug={event.id}
+                        tilt={tilt}
+                        photoHeight={photoHeight}
+                        tape={tape}
+                        delay={col * 80}
+                      >
+                        <Content />
+                      </Polaroid>
+                    ))}
+                  </div>
+                ))}
+              </div>
+
+              <!-- Phone: two staggered columns, with the rest tucked behind "Show all" -->
+              <div class="polaroids-m">
+                {phoneColumns.map((column, col) => (
+                  <div class="polaroids-m__column">
+                    {column
+                      .filter(({ i }) => i < PHONE_SHOWN)
+                      .map(({ item: { event, Content, photoHeight, tilt, tape } }) => (
+                        <Polaroid
+                          title={event.data.title}
+                          dateLabel={dateLabel(event)}
+                          cover={event.data.cover}
+                          album={event.data.album}
+                          albumSlug={event.id}
+                          tilt={tilt}
+                          photoHeight={photoHeight}
+                          tape={tape}
+                          delay={col * 80}
+                        >
+                          <Content />
+                        </Polaroid>
+                      ))}
+                    <div class="polaroids-m__more" hidden>
+                      {column
+                        .filter(({ i }) => i >= PHONE_SHOWN)
+                        .map(({ item: { event, Content, photoHeight, tilt, tape } }) => (
+                          <Polaroid
+                            title={event.data.title}
+                            dateLabel={dateLabel(event)}
+                            cover={event.data.cover}
+                            album={event.data.album}
+                            albumSlug={event.id}
+                            tilt={tilt}
+                            photoHeight={photoHeight}
+                            tape={tape}
+                            delay={col * 80}
+                          >
+                            <Content />
+                          </Polaroid>
+                        ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {phoneAlbums.length > PHONE_SHOWN && (
+                <button class="gallery__more" type="button" data-show-more>
+                  Show all {events.length} albums&nbsp;&nbsp;↓
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- The blur, and the card that sits on top of it -->
+      <div class="gate__veil" data-gate-veil aria-hidden="true"></div>
+      <div class="gate__card-slot">
+        <section class="gate__card" aria-labelledby="gate-title">
+          <!-- Signed out -->
+          <div class="gate__panel" data-panel="signed-out">
+            <h2 class="gate__title" id="gate-title">
+              Sign in to see every album
+            </h2>
+            <p class="gate__text">
+              We block albums to the public just for members privacy! Once your email is verified once you won’t have to
+              do it again :)
+            </p>
+            <label class="gate__agree">
+              <input type="checkbox" data-gate-agree />
+              <span>
+                I agree to the{" "}
+                <a href="/privacy" target="_blank" rel="noopener">
+                  privacy policy
+                </a>
+              </span>
+            </label>
+            <button class="gate__button" type="button" data-gate-signin disabled>
+              <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+                <path
+                  fill="#EA4335"
+                  d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.5 17.7 9.5 24 9.5z"
+                />
+                <path
+                  fill="#4285F4"
+                  d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.4-4.7 7.1l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.5z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M10.5 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"
+                />
+              </svg>
+              Continue with Google
+            </button>
+            <p class="gate__error" data-gate-error hidden>
+              Sign-in didn’t start. Please try again in a moment.
+            </p>
+          </div>
+
+          <!-- Signed in, waiting for a board member -->
+          <div class="gate__panel" data-panel="pending">
+            <h2 class="gate__title">Almost there</h2>
+            <p class="gate__text">
+              You’re signed in as <strong data-gate-name></strong>. A board member needs to approve your account before
+              the albums open. Check back soon!
+            </p>
+            <button class="gate__link" type="button" data-gate-signout>
+              Sign out
+            </button>
+          </div>
+        </section>
       </div>
     </div>
-  </section>
+
+    <button
+      class="gate__toggle"
+      type="button"
+      data-gate-toggle
+      data-open-label={`Show all ${events.length} albums`}
+      aria-expanded="false"
+    >
+      <span data-gate-toggle-label>Show all {events.length} albums</span>
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M6 9l6 6 6-6" />
+      </svg>
+    </button>
+
+    <!-- Approved members get a small "signed in" line instead of the card -->
+    <p class="gate__signed-in">
+      Signed in as <span data-gate-name></span> ·
+      <button class="gate__link" type="button" data-gate-signout>
+        Sign out
+      </button>
+    </p>
+  </div>
 </BaseLayout>
+
+<script>
+  import "../scripts/album-access";
+</script>
 
 <script>
   // Phones: a tap flips a polaroid over (desktop flips on hover). Only one is flipped at a time.
@@ -479,11 +663,12 @@ const galleryBlossoms = [
   .top__stage {
     position: relative;
     width: var(--page-width);
-    height: 640px;
+    height: 164px;
     margin-inline: auto;
   }
 
-  .top__stage > :not(.drift) {
+  .top__stage > :not(.drift),
+  .latest-stage > :not(.drift) {
     position: absolute;
   }
 
@@ -537,9 +722,46 @@ const galleryBlossoms = [
     transform-origin: left;
   }
 
+  /* ---------- Featured albums ---------- */
+  .featured {
+    position: relative;
+    padding: 12px 0 70px;
+    background: var(--color-gray-bg);
+  }
+
+  .featured__stage {
+    width: var(--page-width);
+    margin-inline: auto;
+  }
+
+  /* Three (up to five) prints in a row; the middle ones sit a little lower so they do not line up. */
+  .featured__row {
+    display: flex;
+    justify-content: center;
+    gap: 74px;
+    padding-top: 6px;
+  }
+
+  .featured__row > :global(.polaroid:nth-child(even)) {
+    margin-top: 14px;
+  }
+
+  /* ---------- Latest album ---------- */
+  .latest-section {
+    position: relative;
+    background: var(--color-gray-bg);
+  }
+
+  .latest-stage {
+    position: relative;
+    width: var(--page-width);
+    height: 500px;
+    margin-inline: auto;
+  }
+
   .latest {
     left: 170px;
-    top: 150px;
+    top: 24px;
     width: 540px;
     padding: 18px 16px 50px;
     background: var(--color-white);
@@ -597,7 +819,7 @@ const galleryBlossoms = [
 
   .top__copy {
     left: 780px;
-    top: 190px;
+    top: 64px;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -823,6 +1045,227 @@ const galleryBlossoms = [
     }
   }
 
+  /* ---------- Locked albums: a blur over everything under the featured row ---------- */
+  .gate {
+    position: relative;
+    background: var(--color-gray-bg);
+  }
+
+  .gate__body {
+    position: relative;
+  }
+
+  /* Locked and folded up: only the top of the page shows, then it is cut off under the blur. */
+  .gate:not([data-state="approved"])[data-open="false"] .gate__content {
+    max-height: 640px;
+    overflow: hidden;
+    /* The last stretch fades into the page instead of ending on a hard edge. */
+    mask-image: linear-gradient(
+      to bottom,
+      #000 calc(100% - 280px),
+      rgb(0 0 0 / 0.86) calc(100% - 230px),
+      rgb(0 0 0 / 0.6) calc(100% - 170px),
+      rgb(0 0 0 / 0.3) calc(100% - 110px),
+      rgb(0 0 0 / 0.1) calc(100% - 55px),
+      transparent 100%
+    );
+  }
+
+  .gate__veil {
+    position: absolute;
+    /* Starts a little above the albums, so the blur is already strong by the time the first album begins. */
+    inset: -70px 0 0;
+    pointer-events: none;
+    backdrop-filter: blur(40px);
+    background: color-mix(in srgb, var(--color-gray-bg) 62%, transparent);
+    /* The blur eases in at the top and stays at full strength to the bottom. Many small steps follow a smooth curve, so there is no
+       visible line where it starts or stops. */
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      rgb(0 0 0 / 0.04) 24px,
+      rgb(0 0 0 / 0.15) 54px,
+      rgb(0 0 0 / 0.38) 90px,
+      rgb(0 0 0 / 0.68) 126px,
+      rgb(0 0 0 / 0.9) 156px,
+      #000 190px
+    );
+  }
+
+  .gate[data-state="approved"] .gate__veil,
+  .gate[data-state="approved"] .gate__card-slot,
+  .gate[data-state="approved"] .gate__toggle {
+    display: none;
+  }
+
+  /* Only groups the card; the card positions itself against .gate__body. */
+  .gate__card-slot {
+    display: contents;
+  }
+
+  /* The card stays where it is on the page and scrolls away with it. It sits above the veil's mask so it
+     never fades. */
+  .gate__card {
+    position: absolute;
+    top: 90px;
+    left: 50%;
+    z-index: 2;
+    width: calc(100% - 48px);
+    max-width: 460px;
+    translate: -50% 0;
+    padding: 36px 36px 32px;
+    border-radius: 14px;
+    background: var(--color-white);
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.18);
+    text-align: center;
+  }
+
+  /* Hidden until we know who is looking, so a signed-in member never sees the sign-in card flash by. */
+  :global(.js) .gate[data-state="loading"] .gate__card {
+    visibility: hidden;
+  }
+
+  .gate__panel {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .gate[data-state="signed-out"] .gate__panel[data-panel="signed-out"],
+  .gate[data-state="pending"] .gate__panel[data-panel="pending"],
+  .gate[data-state="loading"] .gate__panel[data-panel="signed-out"] {
+    display: flex;
+  }
+
+  .gate__title {
+    color: var(--color-ink);
+    font-size: 28px;
+    font-weight: var(--weight-semibold);
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+
+  .gate__text {
+    color: var(--color-text-soft);
+    font-size: 15px;
+    font-weight: var(--weight-light);
+    line-height: 1.55;
+  }
+
+  .gate__agree {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--color-ink);
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  .gate__agree input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--color-green);
+    cursor: pointer;
+  }
+
+  .gate__agree a {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .gate__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    padding: 13px 20px;
+    border: 1px solid #dadce0;
+    border-radius: 999px;
+    background: var(--color-white);
+    color: #3c4043;
+    font: inherit;
+    font-size: 15px;
+    font-weight: var(--weight-medium);
+    cursor: pointer;
+    transition:
+      box-shadow 0.2s ease,
+      opacity 0.2s ease;
+  }
+
+  .gate__button:hover:not(:disabled),
+  .gate__button:focus-visible {
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  }
+
+  .gate__button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .gate__error {
+    color: var(--color-red);
+    font-size: 13px;
+  }
+
+  .gate__link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-muted);
+    font: inherit;
+    font-size: 14px;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+
+  /* A quiet pill under the blur: open it up, or fold it away again. */
+  .gate__toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 auto;
+    padding: 10px 22px;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    transform: translateY(-28px);
+    transition: background-color 0.2s ease;
+  }
+
+  .gate__toggle:hover,
+  .gate__toggle:focus-visible {
+    background: rgba(0, 0, 0, 0.05);
+  }
+
+  .gate__toggle svg {
+    transition: rotate 0.25s ease;
+  }
+
+  .gate[data-open="true"] .gate__toggle svg {
+    rotate: 180deg;
+  }
+
+  /* Members see this small line under the gallery instead of the card. */
+  .gate__signed-in {
+    display: none;
+    padding-bottom: 36px;
+    color: var(--color-muted);
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .gate[data-state="approved"] .gate__signed-in {
+    display: block;
+  }
+
   /* ---------- Phone-only pieces stay out of the desktop page ---------- */
   .polaroids-m,
   .gallery__more {
@@ -846,11 +1289,44 @@ const galleryBlossoms = [
       align-items: center;
       width: auto;
       height: auto;
-      padding: 24px 24px 36px;
+      padding: 24px 24px 12px;
     }
 
-    .top__stage > :not(.drift) {
+    .latest-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: auto;
+      height: auto;
+      padding: 0 24px 36px;
+    }
+
+    .top__stage > :not(.drift),
+    .latest-stage > :not(.drift) {
       position: relative;
+    }
+
+    /* Featured albums: one print per row, centered, with the same tilt. */
+    .featured {
+      padding: 10px 24px 28px;
+    }
+
+    .featured__stage {
+      width: auto;
+    }
+
+    .featured__row {
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .featured__row > :global(.polaroid) {
+      width: min(100%, 260px);
+    }
+
+    .featured__row > :global(.polaroid:nth-child(even)) {
+      margin-top: 0;
     }
 
     .top__stage > .top__branch {
@@ -948,7 +1424,8 @@ const galleryBlossoms = [
       display: none;
     }
 
-    .top__stage > :global(.drift) {
+    .top__stage > :global(.drift),
+    .latest-stage > :global(.drift) {
       display: none;
     }
 
@@ -1031,6 +1508,23 @@ const galleryBlossoms = [
 
     .gallery__more[hidden] {
       display: none;
+    }
+
+    .gate:not([data-state="approved"])[data-open="false"] .gate__content {
+      max-height: 540px;
+    }
+
+    .gate__card {
+      top: 60px;
+      padding: 26px 22px 24px;
+    }
+
+    .gate__title {
+      font-size: 22px;
+    }
+
+    .gate__text {
+      font-size: 14px;
     }
 
     /* Two blossoms drift at the edges of the gallery. */

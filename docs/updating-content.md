@@ -25,11 +25,21 @@ Most yearly updates are edits to files in `src/content/`, not page code.
 title: "Pismo!"
 date: 2026-11-07
 cover: ../../assets/events/pismo-2026.jpg
-album: https://photos.app.goo.gl/JeKWkxqGPSBRFiBp6 # the Google Photos album
 ---
 
 this weekend jsa took a trip down to pismo beach!!
 ```
+
+**Where the Google Photos link goes.** Only members who have signed in and been approved can open an album, so the link does not go in the file (the repo is public). Add it to the `albums` table in Supabase instead: **Table Editor → albums → Insert row**, with `slug` set to the file name without `.md` (here `pismo-2026`) and `url` set to the Google Photos link. The "Open album" button appears for signed-in members once the row exists.
+
+**Featured albums.** An album marked `featured: true` is shown in the open "Featured albums" row, so anyone can open it. Keep its public link in the file, and keep the row to 3-5 albums:
+
+```markdown
+album: https://photos.app.goo.gl/JeKWkxqGPSBRFiBp6 # only for featured albums
+featured: true
+```
+
+**Approving a member.** When someone signs in for the first time they are `pending`. To let them in, open **Table Editor → profiles** in Supabase and change their `status` to `approved` (or `admin`).
 
 **Example: adding a project** (`src/content/projects/jseigakan.md`)
 

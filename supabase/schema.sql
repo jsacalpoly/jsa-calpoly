@@ -1,0 +1,117 @@
+-- Run this once in the Supabase dashboard: SQL Editor -> New query -> paste -> Run.
+-- It is safe to run again; every statement checks whether it already exists.
+
+-- 1. One profile per person who signs in with Google ------------------------
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  email text not null,
+  full_name text,
+  -- pending: signed in, waiting for a board member to approve
+  -- approved: can open every album
+  -- admin: approved, and can approve other people
+  status text not null default 'pending'
+    check (status in ('pending', 'approved', 'admin')),
+  created_at timestamptz not null default now()
+);
+
+alter table public.profiles enable row level security;
+
+-- 2. Create the profile automatically the first time someone signs in --------
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.profiles (id, email, full_name)
+  values (
+    new.id,
+    new.email,
+    coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name')
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- 3. Helper checks used by the access rules ----------------------------------
+-- security definer lets the rules look at profiles without recursing into themselves.
+
+create or replace function public.is_approved()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = (select auth.uid()) and status in ('approved', 'admin')
+  );
+$$;
+
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = (select auth.uid()) and status = 'admin'
+  );
+$$;
+
+-- 4. Who can see and change profiles -----------------------------------------
+
+drop policy if exists "Read your own profile" on public.profiles;
+create policy "Read your own profile"
+  on public.profiles for select
+  to authenticated
+  using (id = (select auth.uid()));
+
+drop policy if exists "Admins read every profile" on public.profiles;
+create policy "Admins read every profile"
+  on public.profiles for select
+  to authenticated
+  using (public.is_admin());
+
+drop policy if exists "Admins update profiles" on public.profiles;
+create policy "Admins update profiles"
+  on public.profiles for update
+  to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+-- 5. Album links, only readable by approved people --------------------------
+-- slug matches the file name of the event in src/content/events (no .md).
+
+create table if not exists public.albums (
+  slug text primary key,
+  url text not null
+);
+
+alter table public.albums enable row level security;
+
+drop policy if exists "Approved members read album links" on public.albums;
+create policy "Approved members read album links"
+  on public.albums for select
+  to authenticated
+  using (public.is_approved());
+
+-- 6. Let signed-in people reach the tables -----------------------------------
+-- Newer Supabase projects do not open new tables to the API by default. The access rules above still decide
+-- which rows each person can see; visitors who are not signed in get no access at all.
+
+grant select on public.albums to authenticated;
+grant select on public.profiles to authenticated;
+grant update (status) on public.profiles to authenticated;

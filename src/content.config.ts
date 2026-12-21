@@ -45,6 +45,8 @@ const events = defineCollection({
       cover: image(),
       /** Google Photos album for this event. */
       album: z.string().url().optional(),
+      /** Shown in the "Featured albums" section at the top of the Photos page. Keep it to 3-5 albums. */
+      featured: z.boolean().default(false),
     }),
 });
 
