@@ -115,3 +115,58 @@ create policy "Approved members read album links"
 grant select on public.albums to authenticated;
 grant select on public.profiles to authenticated;
 grant update (status) on public.profiles to authenticated;
+
+-- 7. Asking for access again -------------------------------------------------
+-- Creates your own profile (as pending) if it is missing. This covers people who signed in before these tables
+-- existed, and people whose request an admin removed with "Deny".
+
+create or replace function public.ensure_profile()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.profiles (id, email, full_name)
+  select u.id, u.email, coalesce(u.raw_user_meta_data ->> 'full_name', u.raw_user_meta_data ->> 'name')
+  from auth.users u
+  where u.id = (select auth.uid())
+  on conflict (id) do nothing;
+end;
+$$;
+
+revoke execute on function public.ensure_profile() from public, anon;
+grant execute on function public.ensure_profile() to authenticated;
+
+-- 8. Admins can remove a request ---------------------------------------------
+
+drop policy if exists "Admins delete profiles" on public.profiles;
+create policy "Admins delete profiles"
+  on public.profiles for delete
+  to authenticated
+  using (public.is_admin());
+
+grant delete on public.profiles to authenticated;
+
+-- 9. There must always be at least one admin ---------------------------------
+
+create or replace function public.keep_one_admin()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.status = 'admin' and (tg_op = 'DELETE' or new.status <> 'admin') then
+    if not exists (select 1 from public.profiles where status = 'admin' and id <> old.id) then
+      raise exception 'There must always be at least one admin.';
+    end if;
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$$;
+
+drop trigger if exists keep_one_admin on public.profiles;
+create trigger keep_one_admin
+  before update or delete on public.profiles
+  for each row execute function public.keep_one_admin();
