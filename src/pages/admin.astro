@@ -1,5 +1,28 @@
 ---
+import { getCollection } from "astro:content";
+import { getImage } from "astro:assets";
 import BaseLayout from "../layouts/BaseLayout.astro";
+
+// Every photo album the site has, newest first. The Google Photos links are not here (they are private and live in
+// Supabase); src/scripts/admin-albums.ts fills them in for admins.
+const albums = await Promise.all(
+  (await getCollection("events"))
+    .sort((a, b) => b.data.date.getTime() - a.data.date.getTime())
+    .map(async (event) => ({
+      slug: event.id,
+      title: event.data.title,
+      date: event.data.showDate
+        ? event.data.date.toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+            timeZone: "UTC",
+          })
+        : "",
+      fileLink: event.data.album ?? "",
+      cover: (await getImage({ src: event.data.cover, width: 96, height: 72, format: "webp" })).src,
+    })),
+);
 ---
 
 <!-- Only admins stay on this page. Everyone else is sent to the home page by src/scripts/admin.ts, and the lists are
@@ -27,61 +50,168 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
     <div class="admin__main">
       <div class="admin__stage">
-        <nav class="tabs" aria-label="People">
-          <button class="tab" type="button" data-tab="pending">
-            Pending<span class="tab__extra"> requests</span>{" "}
-            <span class="tab__count" data-count="pending">
-              0
-            </span>
+        <div class="group" role="group" aria-label="Admin sections">
+          <button class="group__btn" type="button" data-group="people" aria-current="true">
+            People
           </button>
-          <button class="tab" type="button" data-tab="approved">
-            Members{" "}
-            <span class="tab__count" data-count="approved">
-              0
-            </span>
+          <button class="group__btn" type="button" data-group="editing" aria-current="false">
+            Editing
           </button>
-          <button class="tab" type="button" data-tab="admin">
-            Admins{" "}
-            <span class="tab__count" data-count="admin">
-              0
-            </span>
-          </button>
-        </nav>
+        </div>
 
-        <section class="panel" aria-live="polite">
-          <header class="panel__head">
-            <div>
-              <h2 class="panel__title" data-panel-title></h2>
-              <p class="panel__desc" data-panel-desc></p>
-            </div>
-            <label class="search">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"></circle>
-                <path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
-              </svg>
-              <span class="sr-only">Search by name or email</span>
-              <input type="search" placeholder="Search by name or email" autocomplete="off" data-search />
-            </label>
-          </header>
-
-          <div class="columns" aria-hidden="true">
-            <span class="columns__person">PERSON</span>
-            <span class="columns__date" data-date-heading></span>
-            <span class="columns__actions"></span>
-          </div>
-
-          <ul class="rows" data-rows></ul>
-          <p class="empty" data-empty hidden></p>
-
-          <footer class="panel__foot">
-            <span data-foot-count></span>
-            <button class="btn btn--primary" type="button" data-approve-all hidden>
-              Approve all
+        <div data-group-panel="people">
+          <nav class="tabs" aria-label="People">
+            <button class="tab" type="button" data-tab="pending">
+              Pending<span class="tab__extra"> requests</span>{" "}
+              <span class="tab__count" data-count="pending">
+                0
+              </span>
             </button>
-          </footer>
-        </section>
+            <button class="tab" type="button" data-tab="approved">
+              Members{" "}
+              <span class="tab__count" data-count="approved">
+                0
+              </span>
+            </button>
+            <button class="tab" type="button" data-tab="admin">
+              Admins{" "}
+              <span class="tab__count" data-count="admin">
+                0
+              </span>
+            </button>
+          </nav>
 
-        <p class="note">Approving lets someone open every album. You can change this later in Members.</p>
+          <section class="panel" aria-live="polite">
+            <header class="panel__head">
+              <div>
+                <h2 class="panel__title" data-panel-title></h2>
+                <p class="panel__desc" data-panel-desc></p>
+              </div>
+              <label class="search">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"></circle>
+                  <path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+                </svg>
+                <span class="sr-only">Search by name or email</span>
+                <input type="search" placeholder="Search by name or email" autocomplete="off" data-search />
+              </label>
+            </header>
+
+            <div class="columns" aria-hidden="true">
+              <span class="columns__person">PERSON</span>
+              <span class="columns__date" data-date-heading></span>
+              <span class="columns__actions"></span>
+            </div>
+
+            <ul class="rows" data-rows></ul>
+            <p class="empty" data-empty hidden></p>
+
+            <footer class="panel__foot">
+              <span data-foot-count></span>
+              <button class="btn btn--primary" type="button" data-approve-all hidden>
+                Approve all
+              </button>
+            </footer>
+          </section>
+
+          <p class="note">Approving lets someone open every album. You can change this later in Members.</p>
+        </div>
+
+        <!-- Editing: for now only the album links. Calendar and Projects join here later. -->
+        <div data-group-panel="editing" hidden>
+          <nav class="tabs" aria-label="Editing">
+            <button class="tab" type="button" aria-current="true">
+              Albums
+            </button>
+          </nav>
+
+          <section class="panel">
+            <header class="panel__head">
+              <div>
+                <h2 class="panel__title">Albums</h2>
+                <p class="panel__desc">Add or change each album’s Google Photos link</p>
+              </div>
+              <div class="tools">
+                <div class="seg" role="group" aria-label="Show">
+                  <button class="seg__btn" type="button" data-album-filter="all" aria-current="true">
+                    All
+                  </button>
+                  <button class="seg__btn" type="button" data-album-filter="missing" aria-current="false">
+                    Missing a link
+                  </button>
+                </div>
+                <label class="search">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"></circle>
+                    <path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+                  </svg>
+                  <span class="sr-only">Search albums</span>
+                  <input type="search" placeholder="Search albums" autocomplete="off" data-album-search />
+                </label>
+              </div>
+            </header>
+
+            <ul class="rows" data-album-rows>
+              {albums.map((album) => (
+                <li
+                  class="album"
+                  data-album
+                  data-slug={album.slug}
+                  data-title={album.title.toLowerCase()}
+                  data-file-link={album.fileLink}
+                >
+                  <img class="album__thumb" src={album.cover} width="48" height="36" alt="" loading="lazy" />
+                  <div class="album__info">
+                    <p class="album__title">{album.title}</p>
+                    <p class="album__meta">
+                      {album.date && <span>{album.date} · </span>}
+                      <span class="album__status" data-status />
+                    </p>
+                  </div>
+                  <div class="album__actions">
+                    <button class="linklike album__edit" type="button" data-edit>
+                      Add link
+                    </button>
+                  </div>
+                  <form class="album__form" data-form hidden>
+                    <input
+                      class="album__input"
+                      type="url"
+                      placeholder="Paste the Google Photos link"
+                      aria-label={`Google Photos link for ${album.title}`}
+                      data-input
+                      required
+                    />
+                    <div class="album__buttons">
+                      <button class="btn btn--primary" type="submit">
+                        Save
+                      </button>
+                      <button class="btn" type="button" data-cancel>
+                        Cancel
+                      </button>
+                      <button class="btn btn--danger" type="button" data-remove hidden>
+                        Remove link
+                      </button>
+                    </div>
+                    <p class="album__error" role="alert" data-form-error hidden />
+                  </form>
+                </li>
+              ))}
+            </ul>
+            <p class="empty" data-album-empty hidden>
+              No albums match.
+            </p>
+
+            <footer class="panel__foot">
+              <span data-album-count></span>
+            </footer>
+          </section>
+
+          <p class="note">
+            Featured albums keep their link in the site files for now. They show here, but can’t be changed yet.
+          </p>
+        </div>
+
         <p class="error" role="alert" data-error hidden></p>
       </div>
     </div>
@@ -452,6 +582,165 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     text-align: center;
   }
 
+  /* ---------- People / Editing switch ---------- */
+  .group {
+    display: inline-flex;
+    gap: 4px;
+    margin-bottom: 20px;
+    padding: 3px;
+    border-radius: 8px;
+    background: #f0f0f0;
+  }
+
+  .group__btn {
+    padding: 9px 26px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--color-muted);
+    font: inherit;
+    font-size: 16px;
+    cursor: pointer;
+  }
+
+  .group__btn[aria-current="true"] {
+    background: var(--color-white);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+    color: var(--color-ink);
+    font-weight: var(--weight-medium);
+  }
+
+  [data-group-panel][hidden],
+  .album__form[hidden],
+  .album__error[hidden],
+  [data-remove][hidden] {
+    display: none;
+  }
+
+  /* ---------- Albums ---------- */
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .seg {
+    display: flex;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 6px;
+    background: #f0f0f0;
+  }
+
+  .seg__btn {
+    padding: 7px 14px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--color-muted);
+    font: inherit;
+    font-size: 13px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .seg__btn[aria-current="true"] {
+    background: var(--color-white);
+    color: var(--color-ink);
+    font-weight: var(--weight-medium);
+  }
+
+  .tools .search {
+    width: 240px;
+    height: 42px;
+  }
+
+  .album {
+    display: grid;
+    grid-template-columns: 48px 1fr auto;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 28px;
+    border-bottom: 1px solid var(--color-divider);
+  }
+
+  .album[hidden] {
+    display: none;
+  }
+
+  .album__thumb {
+    width: 48px;
+    height: 36px;
+    border-radius: 4px;
+    background: #eee;
+    object-fit: cover;
+  }
+
+  .album__title {
+    color: var(--color-ink);
+    font-size: 15px;
+    font-weight: var(--weight-medium);
+  }
+
+  .album__meta {
+    color: var(--color-muted);
+    font-size: 12px;
+    font-weight: var(--weight-light);
+  }
+
+  .album__status::before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: #e0a030;
+  }
+
+  .album__status[data-state="linked"]::before,
+  .album__status[data-state="file"]::before {
+    background: var(--color-green);
+  }
+
+  .album__status[data-state="missing"] {
+    color: #9a6a10;
+  }
+
+  .album__actions {
+    font-size: 13px;
+    font-weight: var(--weight-medium);
+  }
+
+  .album__form {
+    display: flex;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .album__input {
+    flex: 1;
+    min-width: 240px;
+    padding: 9px 12px;
+    border: 1px solid var(--color-ink);
+    border-radius: 4px;
+    font: inherit;
+    font-size: 14px;
+  }
+
+  .album__buttons {
+    display: flex;
+    gap: 8px;
+  }
+
+  .album__error {
+    flex-basis: 100%;
+    color: var(--color-red);
+    font-size: 13px;
+  }
+
   /* ---------- Phone, from the mobile Figma frame ---------- */
   @media (max-width: 768px) {
     .banner__stage {
@@ -499,6 +788,43 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     .admin__stage {
       width: auto;
       padding-inline: 16px;
+    }
+
+    .group {
+      display: flex;
+      margin-bottom: 14px;
+    }
+
+    .group__btn {
+      flex: 1;
+      padding: 7px 20px;
+      font-size: 14px;
+    }
+
+    .tools {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+
+    .seg__btn {
+      flex: 1;
+      padding: 6px 12px;
+    }
+
+    .tools .search {
+      width: auto;
+      height: 40px;
+    }
+
+    .album {
+      gap: 12px;
+      padding: 12px 14px;
+    }
+
+    .album__input {
+      min-width: 0;
+      width: 100%;
     }
 
     .tabs {
