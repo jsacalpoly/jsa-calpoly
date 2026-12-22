@@ -31,7 +31,7 @@ const tabs: Record<Status, { title: string; desc: string; dateHeading: string; d
   },
   admin: {
     title: "Admins",
-    desc: "Can open every album and change who has access. There must always be at least one admin.",
+    desc: "Can approve people and open every album.",
     dateHeading: "JOINED",
     datePrefix: "Joined",
     empty: "No admins.",
@@ -106,7 +106,9 @@ const render = () => {
       const row = rowTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
       row.querySelector("[data-name]")!.textContent = label(person) + (person.id === me ? " (you)" : "");
       row.querySelector("[data-email]")!.textContent = person.email;
-      row.querySelector("[data-date]")!.textContent = `${copy.datePrefix} ${formatDate(person.created_at)}`;
+      row.querySelector("[data-date-prefix]")!.textContent = copy.datePrefix;
+      row.querySelector("[data-date]")!.textContent = formatDate(person.created_at);
+      row.toggleAttribute("data-locked", person.locked_admin);
       row.querySelector("[data-actions]")!.append(...actionsFor(person, counts.admin));
       return row;
     }),
