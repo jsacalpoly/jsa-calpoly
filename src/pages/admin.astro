@@ -11,17 +11,13 @@ const albums = await Promise.all(
     .map(async (event) => ({
       slug: event.id,
       title: event.data.title,
-      date: event.data.showDate
-        ? event.data.date.toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-            timeZone: "UTC",
-          })
-        : "",
+      date: event.data.date.toISOString().slice(0, 10),
+      showDate: event.data.showDate,
+      description: (event.body ?? "").trim(),
+      featured: event.data.featured,
       fileLink: event.data.album ?? "",
       cover: (await getImage({ src: event.data.cover, width: 112, height: 84, format: "webp" })).src,
-      coverLarge: (await getImage({ src: event.data.cover, width: 800, height: 600, format: "webp" })).src,
+      coverLarge: (await getImage({ src: event.data.cover, width: 480, height: 320, format: "webp" })).src,
     })),
 );
 ---
@@ -130,7 +126,7 @@ const albums = await Promise.all(
             <header class="panel__head">
               <div>
                 <h2 class="panel__title">Albums</h2>
-                <p class="panel__desc">Add or change each album’s Google Photos link</p>
+                <p class="panel__desc">The photo albums on the Photos page</p>
               </div>
               <div class="tools">
                 <div class="seg" role="group" aria-label="Show">
@@ -142,44 +138,22 @@ const albums = await Promise.all(
                   </button>
                 </div>
                 <label class="search">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"></circle>
-                    <path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
-                  </svg>
-                  <span class="sr-only">Search albums</span>
-                  <input type="search" placeholder="Search albums" autocomplete="off" data-album-search />
+                  <span class="sr-only">Search events</span>
+                  <input type="search" placeholder="Search events" autocomplete="off" data-album-search />
                 </label>
+                <button class="btn btn--primary" type="button" data-add>
+                  + Add album
+                </button>
               </div>
             </header>
 
-            <ul class="rows" data-album-rows>
-              {albums.map((album) => (
-                <li
-                  class="album"
-                  data-album
-                  data-slug={album.slug}
-                  data-title={album.title.toLowerCase()}
-                  data-name={album.title}
-                  data-date={album.date}
-                  data-cover={album.coverLarge}
-                  data-file-link={album.fileLink}
-                >
-                  <button class="album__open" type="button" data-open>
-                    <img class="album__thumb" src={album.cover} width="56" height="42" alt="" loading="lazy" />
-                    <span class="album__info">
-                      <span class="album__title">{album.title}</span>
-                      <span class="album__meta">
-                        {album.date && <span>{album.date} · </span>}
-                        <span class="album__status" data-status />
-                      </span>
-                    </span>
-                    <span class="album__go" aria-hidden="true">
-                      ›
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div class="album album--head" aria-hidden="true">
+              <span>Event</span>
+              <span>Featured</span>
+              <span>Google Photos link</span>
+              <span></span>
+            </div>
+            <ul class="rows" data-album-rows></ul>
             <p class="empty" data-album-empty hidden>
               No albums match.
             </p>
@@ -189,63 +163,156 @@ const albums = await Promise.all(
             </footer>
           </section>
 
+          <p class="note note--center">
+            Featured albums appear at the top of the Photos page for everyone. Keep it to 3–5. Changes show on the
+            Photos page the next time the site is published.
+          </p>
+
           <div class="drawer-backdrop" data-drawer-backdrop hidden></div>
           <aside class="drawer" data-drawer role="dialog" aria-modal="true" aria-labelledby="drawer-heading" hidden>
-            <header class="drawer__head">
-              <h2 class="drawer__heading" id="drawer-heading">
-                Edit album
-              </h2>
-              <button class="drawer__close" type="button" data-drawer-close aria-label="Close">
-                ×
-              </button>
-            </header>
-            <img class="drawer__photo" data-drawer-photo alt="" />
-            <div class="drawer__body">
-              <p class="drawer__title" data-drawer-title></p>
-              <p class="drawer__meta" data-drawer-meta></p>
+            <form class="drawer__form" data-form novalidate>
+              <header class="drawer__head">
+                <h2 class="drawer__heading" id="drawer-heading" data-drawer-heading>
+                  Edit album
+                </h2>
+                <button class="drawer__close" type="button" data-drawer-close aria-label="Close">
+                  ×
+                </button>
+              </header>
 
-              <form class="drawer__form" data-form>
-                <label class="drawer__label" for="album-link">
-                  Google Photos link
+              <div class="drawer__body">
+                <label class="field">
+                  <span class="field__label">Title</span>
+                  <input class="field__input" type="text" maxlength="120" autocomplete="off" data-title />
                 </label>
-                <input
-                  class="drawer__input"
-                  id="album-link"
-                  type="url"
-                  placeholder="https://photos.app.goo.gl/…"
-                  autocomplete="off"
-                  data-input
-                  required
-                />
-                <p class="drawer__hint">Approved members open this when they press “Open album”.</p>
-                <p class="drawer__error" role="alert" data-form-error hidden></p>
-                <div class="drawer__buttons">
-                  <button class="btn btn--primary" type="submit">
-                    Save
-                  </button>
-                  <button class="btn" type="button" data-drawer-close>
-                    Cancel
-                  </button>
-                  <button class="btn btn--danger drawer__remove" type="button" data-remove hidden>
-                    Remove link
-                  </button>
+
+                <div class="field__pair">
+                  <label class="field">
+                    <span class="field__label">Date</span>
+                    <input class="field__input" type="date" data-date />
+                  </label>
+                  <div class="switch-row">
+                    <button
+                      class="switch"
+                      type="button"
+                      role="switch"
+                      aria-checked="true"
+                      data-show-date
+                      aria-label="Show the date"
+                    ></button>
+                    <div>
+                      <p class="switch-row__label">Show the date</p>
+                      <p class="field__hint">Turn off if the real date isn’t known.</p>
+                    </div>
+                  </div>
                 </div>
-              </form>
 
-              <p class="drawer__hint" data-drawer-file hidden>
-                This featured album keeps its link in the site files for now, so it can’t be changed here yet.
-              </p>
-            </div>
+                <div class="field">
+                  <span class="field__label">Cover photo</span>
+                  <div class="cover">
+                    <img class="cover__img" alt="" data-cover-preview />
+                    <div class="cover__side">
+                      <label class="btn cover__btn">
+                        <span data-cover-label>Replace photo</span>
+                        <input class="sr-only" type="file" accept="image/jpeg,image/png,image/webp" data-cover-file />
+                      </label>
+                      <p class="field__hint">JPG or PNG, landscape works best.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <label class="field">
+                  <span class="field__label">Description</span>
+                  <textarea
+                    class="field__input field__input--area"
+                    rows="4"
+                    maxlength="1000"
+                    data-description
+                  ></textarea>
+                  <span class="field__hint">Shown on the back of the polaroid.</span>
+                </label>
+
+                <label class="field">
+                  <span class="field__label">Google Photos link</span>
+                  <input
+                    class="field__input"
+                    type="url"
+                    placeholder="https://photos.app.goo.gl/…"
+                    autocomplete="off"
+                    data-link
+                  />
+                  <span class="field__hint">Only approved members see this.</span>
+                </label>
+
+                <div class="switch-row">
+                  <button
+                    class="switch"
+                    type="button"
+                    role="switch"
+                    aria-checked="false"
+                    data-featured
+                    aria-label="Featured"
+                  ></button>
+                  <div>
+                    <p class="switch-row__label">Featured</p>
+                    <p class="field__hint" data-featured-hint>
+                      Shows in the Featured albums row.
+                    </p>
+                  </div>
+                </div>
+
+                <p class="drawer__error" role="alert" data-form-error hidden></p>
+              </div>
+
+              <footer class="drawer__foot">
+                <button class="drawer__remove" type="button" data-remove>
+                  Remove album
+                </button>
+                <button class="btn" type="button" data-drawer-close>
+                  Cancel
+                </button>
+                <button class="btn btn--primary" type="submit">
+                  Save changes
+                </button>
+              </footer>
+            </form>
           </aside>
-
-          <p class="note">
-            Featured albums keep their link in the site files for now. They show here, but can’t be changed yet.
-          </p>
         </div>
 
         <p class="error" role="alert" data-error hidden></p>
       </div>
     </div>
+
+    <script is:inline type="application/json" id="album-data" set:html={JSON.stringify(albums)} />
+    <!-- Copied by the script for every album in the list -->
+    <template data-album-template>
+      <li class="album" data-album>
+        <button class="album__event" type="button" data-open>
+          <img class="album__thumb" alt="" width="48" height="36" data-thumb />
+          <span class="album__info">
+            <span class="album__title" data-title></span>
+            <span class="album__meta" data-date></span>
+          </span>
+        </button>
+        <button
+          class="switch"
+          type="button"
+          role="switch"
+          aria-checked="false"
+          data-feature
+          aria-label="Featured"
+        ></button>
+        <span class="album__link" data-link></span>
+        <span class="album__actions">
+          <button class="linklike" type="button" data-edit>
+            Edit
+          </button>
+          <button class="linklike linklike--danger" type="button" data-delete>
+            Remove
+          </button>
+        </span>
+      </li>
+    </template>
 
     <!-- Copied by the script for every person in the list -->
     <template data-row-template>
@@ -645,7 +712,6 @@ const albums = await Promise.all(
   .drawer[hidden],
   .drawer-backdrop[hidden],
   .drawer__error[hidden],
-  [data-drawer-file][hidden],
   [data-remove][hidden] {
     display: none;
   }
@@ -689,6 +755,11 @@ const albums = await Promise.all(
   }
 
   .album {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) 110px minmax(0, 1.4fr) 120px;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 28px;
     border-bottom: 1px solid var(--color-divider);
   }
 
@@ -696,13 +767,22 @@ const albums = await Promise.all(
     display: none;
   }
 
-  .album__open {
-    display: grid;
-    grid-template-columns: 56px 1fr auto;
+  .album--head {
+    padding-block: 12px;
+    border-top: 1px solid var(--color-divider);
+    background: #f7f7f7;
+    color: var(--color-muted);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .album__event {
+    display: flex;
     align-items: center;
-    gap: 16px;
-    width: 100%;
-    padding: 14px 28px;
+    gap: 14px;
+    min-width: 0;
+    padding: 0;
     border: 0;
     background: none;
     font: inherit;
@@ -710,58 +790,117 @@ const albums = await Promise.all(
     cursor: pointer;
   }
 
-  .album__open:hover {
-    background: #fafafa;
-  }
-
   .album__thumb {
-    width: 56px;
-    height: 42px;
+    flex: none;
+    width: 48px;
+    height: 36px;
     border-radius: 4px;
     background: #eee;
     object-fit: cover;
   }
 
+  .album__info {
+    min-width: 0;
+  }
+
   .album__title,
   .album__meta {
     display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .album__title {
     color: var(--color-ink);
-    font-size: 16px;
+    font-size: 15px;
     font-weight: var(--weight-medium);
   }
 
   .album__meta {
     color: var(--color-muted);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: var(--weight-light);
   }
 
-  .album__status::before {
+  .album__link {
+    overflow: hidden;
+    color: var(--color-ink);
+    font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .album__link::before {
     content: "";
     display: inline-block;
     width: 8px;
     height: 8px;
-    margin-right: 6px;
+    margin-right: 8px;
     border-radius: 50%;
-    background: #e0a030;
-  }
-
-  .album__status[data-state="linked"]::before,
-  .album__status[data-state="file"]::before {
     background: var(--color-green);
   }
 
-  .album__status[data-state="missing"] {
+  .album__link[data-state="missing"] {
     color: #9a6a10;
   }
 
-  .album__go {
-    color: var(--color-muted);
-    font-size: 24px;
-    line-height: 1;
+  .album__link[data-state="missing"]::before {
+    background: #e0a030;
+  }
+
+  .album__actions {
+    display: flex;
+    gap: 18px;
+    font-size: 14px;
+    font-weight: var(--weight-medium);
+  }
+
+  .linklike--danger {
+    color: var(--color-red);
+  }
+
+  .note--center {
+    text-align: center;
+  }
+
+  /* On/off switch */
+  .switch {
+    position: relative;
+    flex: none;
+    width: 40px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: #d9d9d9;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--color-white);
+    transition: transform 0.15s;
+  }
+
+  .switch[aria-checked="true"] {
+    background: var(--color-green);
+  }
+
+  .switch[aria-checked="true"]::after {
+    transform: translateX(16px);
+  }
+
+  .switch:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 
   /* The side panel where one album is edited */
@@ -778,87 +917,142 @@ const albums = await Promise.all(
     right: 0;
     bottom: 0;
     z-index: 100;
-    width: 460px;
+    width: 520px;
     max-width: 100%;
-    overflow-y: auto;
     background: var(--color-white);
     box-shadow: -8px 0 32px rgb(0 0 0 / 14%);
+  }
+
+  .drawer__form {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
   }
 
   .drawer__head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 20px 28px;
-    border-bottom: 1px solid var(--color-divider);
+    padding: 28px 32px 8px;
   }
 
   .drawer__heading {
-    font-size: 18px;
+    font-size: 24px;
     font-weight: var(--weight-medium);
   }
 
   .drawer__close {
-    padding: 0 6px;
+    padding: 0 4px;
     border: 0;
     background: none;
     color: var(--color-muted);
-    font-size: 28px;
+    font-size: 30px;
     line-height: 1;
     cursor: pointer;
   }
 
-  .drawer__photo {
-    display: block;
-    width: 100%;
-    aspect-ratio: 4 / 3;
-    background: #eee;
-    object-fit: cover;
-  }
-
   .drawer__body {
     display: flex;
+    flex: 1;
     flex-direction: column;
-    gap: 6px;
-    padding: 24px 28px 32px;
+    gap: 22px;
+    padding: 16px 32px 24px;
+    overflow-y: auto;
   }
 
-  .drawer__title {
-    color: var(--color-ink);
-    font-size: 20px;
-    font-weight: var(--weight-medium);
-  }
-
-  .drawer__meta {
-    color: var(--color-muted);
-    font-size: 14px;
-  }
-
-  .drawer__form {
+  .field {
     display: flex;
+    flex: none;
     flex-direction: column;
     gap: 8px;
-    margin-top: 18px;
   }
 
-  .drawer__label {
+  .field__label {
     color: var(--color-ink);
     font-size: 14px;
     font-weight: var(--weight-medium);
   }
 
-  .drawer__input {
+  .field__input {
+    width: 100%;
     padding: 12px 14px;
-    border: 1px solid var(--color-ink);
+    border: 1px solid var(--color-divider);
     border-radius: 4px;
+    background: var(--color-white);
+    color: var(--color-ink);
     font: inherit;
     font-size: 15px;
   }
 
-  .drawer__hint {
+  .field__input:focus {
+    border-color: var(--color-ink);
+    outline: none;
+  }
+
+  .field__input--area {
+    min-height: 104px;
+    resize: vertical;
+  }
+
+  .field__hint {
     color: var(--color-muted);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: var(--weight-light);
+  }
+
+  .field__pair {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+  }
+
+  .switch-row {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .field__pair .field {
+    flex: 1;
+  }
+
+  .field__pair .switch-row {
+    flex: 1;
+  }
+
+  .switch-row__label {
+    color: var(--color-ink);
+    font-size: 15px;
+    font-weight: var(--weight-medium);
+  }
+
+  .cover {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .cover__img {
+    width: 120px;
+    height: 80px;
+    border-radius: 4px;
+    background: #eee;
+    object-fit: cover;
+  }
+
+  .cover__side {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  .cover__btn {
+    cursor: pointer;
+  }
+
+  .album__actions .linklike {
+    text-decoration: none;
   }
 
   .drawer__error {
@@ -866,15 +1060,24 @@ const albums = await Promise.all(
     font-size: 14px;
   }
 
-  .drawer__buttons {
+  .drawer__foot {
     display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 10px;
+    gap: 12px;
+    align-items: center;
+    padding: 18px 32px 24px;
+    border-top: 1px solid var(--color-divider);
   }
 
   .drawer__remove {
-    margin-left: auto;
+    margin-right: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-red);
+    font: inherit;
+    font-size: 14px;
+    font-weight: var(--weight-medium);
+    cursor: pointer;
   }
 
   /* ---------- Phone, from the mobile Figma frame ---------- */
@@ -953,22 +1156,42 @@ const albums = await Promise.all(
       height: 40px;
     }
 
-    .album__open {
-      gap: 12px;
+    .album--head {
+      display: none;
+    }
+
+    .album {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px 12px;
       padding: 12px 14px;
+    }
+
+    .album__link {
+      grid-column: 1 / -1;
+      font-size: 13px;
+    }
+
+    .album__actions {
+      grid-column: 1 / -1;
     }
 
     /* On phones the panel is a sheet that comes up from the bottom */
     .drawer {
       top: auto;
-      width: auto;
       left: 0;
-      max-height: 90vh;
+      width: auto;
+      max-height: 92vh;
       border-radius: 16px 16px 0 0;
     }
 
-    .drawer__photo {
-      aspect-ratio: 16 / 9;
+    .drawer__head,
+    .drawer__body,
+    .drawer__foot {
+      padding-inline: 20px;
+    }
+
+    .field__pair {
+      flex-direction: column;
     }
 
     .tabs {

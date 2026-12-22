@@ -1,145 +1,133 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-// The Albums list on the admin page: shows which albums have a Google Photos link and lets an admin add, change or
-// remove it. The links live in the Supabase `albums` table, and only admins can change them (see supabase/schema.sql).
-// The list of albums itself (titles, dates, covers) is drawn by src/pages/admin.astro.
+// The Albums editor on the admin page. The albums themselves are written as files in the site; the rows in the
+// `album_details` table sit on top of them (a changed title, a new album, a hidden one), and the Google Photos
+// links live in the private `albums` table. Only admins can change any of it (see supabase/schema.sql).
+// src/pages/admin.astro passes in the albums from the site files and holds the markup this fills in.
+
+const MAX_FEATURED = 5;
+
+type Album = {
+  slug: string;
+  title: string;
+  date: string; // YYYY-MM-DD
+  showDate: boolean;
+  description: string;
+  featured: boolean;
+  cover: string; // small picture for the list
+  coverLarge: string; // bigger picture for the side panel
+  coverPath: string | null; // file in the album-covers bucket, when the cover was uploaded here
+  fromFile: boolean; // written in a site file, so it can be hidden but not deleted
+  fileLink: string; // a link written in the site file (featured albums)
+};
+
+type Details = {
+  slug: string;
+  title: string;
+  date: string;
+  show_date: boolean;
+  description: string;
+  featured: boolean;
+  hidden: boolean;
+  cover_path: string | null;
+};
 
 type Filter = "all" | "missing";
+type Outcome = PromiseLike<{ error: { message: string } | null }>;
+
+const BUCKET = "album-covers";
+
+const slugify = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+
+const formatDate = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
+// Shrinks a photo before it is uploaded, so a phone photo of several MB does not slow the Photos page down.
+const shrink = async (file: File): Promise<Blob> => {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1200 / bitmap.width);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("no image"))), "image/jpeg", 0.85),
+  );
+};
 
 export function initAlbums(client: SupabaseClient) {
-  const rows = [...document.querySelectorAll<HTMLElement>("[data-album]")];
-  const emptyEl = document.querySelector<HTMLElement>("[data-album-empty]")!;
-  const countEl = document.querySelector<HTMLElement>("[data-album-count]")!;
-  const searchEl = document.querySelector<HTMLInputElement>("[data-album-search]")!;
-  const filterButtons = document.querySelectorAll<HTMLButtonElement>("[data-album-filter]");
-  const pageError = document.querySelector<HTMLElement>("[data-error]")!;
+  const $ = <T extends HTMLElement>(selector: string, root: ParentNode = document) => root.querySelector<T>(selector)!;
 
-  const links = new Map<string, string>(); // slug -> url, from the database
+  const list = $("[data-album-rows]");
+  const template = $<HTMLTemplateElement>("[data-album-template]");
+  const emptyEl = $("[data-album-empty]");
+  const countEl = $("[data-album-count]");
+  const searchEl = $<HTMLInputElement>("[data-album-search]");
+  const filterButtons = document.querySelectorAll<HTMLButtonElement>("[data-album-filter]");
+  const pageError = $("[data-error]");
+
+  const albums = new Map<string, Album>();
+  const links = new Map<string, string>(); // slug -> private Google Photos link
   let filter: Filter = "all";
   let busy = false;
 
-  const fileLink = (row: HTMLElement) => row.dataset.fileLink ?? "";
-  const hasLink = (row: HTMLElement) => links.has(row.dataset.slug!) || fileLink(row) !== "";
+  const coverUrl = (path: string) => client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 
-  // ---------- Drawing ----------
+  for (const item of JSON.parse($("#album-data").textContent ?? "[]") as Omit<Album, "coverPath" | "fromFile">[]) {
+    albums.set(item.slug, { ...item, coverPath: null, fromFile: true });
+  }
 
-  const drawRow = (row: HTMLElement) => {
-    const status = row.querySelector<HTMLElement>("[data-status]")!;
-    const inFile = fileLink(row) !== "";
-    const linked = links.has(row.dataset.slug!);
-    status.dataset.state = inFile ? "file" : linked ? "linked" : "missing";
-    status.textContent = inFile ? "Linked in the site file" : linked ? "Linked" : "No link yet";
-  };
+  const linkOf = (album: Album) => links.get(album.slug) ?? album.fileLink;
+  const sorted = () =>
+    [...albums.values()].sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
+  const featuredCount = () => [...albums.values()].filter((album) => album.featured).length;
+
+  // ---------- The list ----------
 
   const render = () => {
     const query = searchEl.value.trim().toLowerCase();
+    list.replaceChildren();
     let shown = 0;
-    for (const row of rows) {
-      const matches = !query || (row.dataset.title ?? "").includes(query);
-      const visible = matches && (filter === "all" || !hasLink(row));
-      row.hidden = !visible;
-      if (visible) shown += 1;
+    for (const album of sorted()) {
+      const link = linkOf(album);
+      if (query && !album.title.toLowerCase().includes(query)) continue;
+      if (filter === "missing" && link) continue;
+      shown += 1;
+
+      const row = (template.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
+      $<HTMLImageElement>("[data-thumb]", row).src = album.cover;
+      $("[data-title]", row).textContent = album.title;
+      $("[data-date]", row).textContent = album.showDate ? formatDate(album.date) : "Date not shown";
+      const feature = $<HTMLButtonElement>("[data-feature]", row);
+      feature.setAttribute("aria-checked", String(album.featured));
+      const linkEl = $("[data-link]", row);
+      linkEl.textContent = link ? link.replace(/^https:\/\//, "") : "No link yet";
+      linkEl.dataset.state = link ? "linked" : "missing";
+
+      $("[data-open]", row).addEventListener("click", () => openDrawer(album));
+      $("[data-edit]", row).addEventListener("click", () => openDrawer(album));
+      $("[data-delete]", row).addEventListener("click", () => void removeAlbum(album));
+      feature.addEventListener("click", () => void toggleFeatured(album, feature));
+      list.append(row);
     }
     emptyEl.hidden = shown > 0;
-    const linked = rows.filter(hasLink).length;
-    countEl.textContent = `${rows.length} albums · ${linked} linked`;
+    const all = [...albums.values()];
+    countEl.textContent = `${all.length} albums · ${all.filter((a) => linkOf(a)).length} linked · ${featuredCount()} featured`;
     filterButtons.forEach((button) =>
       button.setAttribute("aria-current", String(button.dataset.albumFilter === filter)),
     );
   };
-
-  // ---------- The side panel ----------
-
-  const drawer = document.querySelector<HTMLElement>("[data-drawer]")!;
-  const backdrop = document.querySelector<HTMLElement>("[data-drawer-backdrop]")!;
-  const form = drawer.querySelector<HTMLFormElement>("[data-form]")!;
-  const input = form.querySelector<HTMLInputElement>("[data-input]")!;
-  const removeButton = form.querySelector<HTMLButtonElement>("[data-remove]")!;
-  const formError = form.querySelector<HTMLElement>("[data-form-error]")!;
-  const fileNote = drawer.querySelector<HTMLElement>("[data-drawer-file]")!;
-  let current: HTMLElement | null = null; // the album being edited
-
-  const showFormError = (message: string) => {
-    formError.textContent = message;
-    formError.hidden = message === "";
-  };
-
-  const closeDrawer = () => {
-    drawer.hidden = true;
-    backdrop.hidden = true;
-    current = null;
-  };
-
-  const openDrawer = (row: HTMLElement) => {
-    current = row;
-    const slug = row.dataset.slug!;
-    const inFile = fileLink(row) !== "";
-    drawer.querySelector<HTMLImageElement>("[data-drawer-photo]")!.src = row.dataset.cover ?? "";
-    drawer.querySelector<HTMLElement>("[data-drawer-title]")!.textContent = row.dataset.name ?? "";
-    drawer.querySelector<HTMLElement>("[data-drawer-meta]")!.textContent = row.dataset.date ?? "";
-    input.value = links.get(slug) ?? "";
-    removeButton.hidden = !links.has(slug);
-    form.hidden = inFile;
-    fileNote.hidden = !inFile;
-    showFormError("");
-    drawer.hidden = false;
-    backdrop.hidden = false;
-    if (!inFile) input.focus();
-  };
-
-  // Runs one change at a time. The database has the last word; a refused change shows its message in the panel.
-  const save = async (work: () => PromiseLike<{ error: { message: string } | null }>, after: () => void) => {
-    if (busy || !current) return;
-    busy = true;
-    const buttons = drawer.querySelectorAll("button");
-    buttons.forEach((button) => (button.disabled = true));
-    showFormError("");
-    const { error } = await work();
-    buttons.forEach((button) => (button.disabled = false));
-    busy = false;
-    if (error) {
-      showFormError("Couldn’t save that. Please try again.");
-      return;
-    }
-    const row = current;
-    after();
-    closeDrawer();
-    drawRow(row);
-    render();
-  };
-
-  rows.forEach((row) => row.querySelector("[data-open]")!.addEventListener("click", () => openDrawer(row)));
-  drawer.querySelectorAll("[data-drawer-close]").forEach((button) => button.addEventListener("click", closeDrawer));
-  backdrop.addEventListener("click", closeDrawer);
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !drawer.hidden) closeDrawer();
-  });
-
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    if (!current) return;
-    const slug = current.dataset.slug!;
-    let url: URL;
-    try {
-      url = new URL(input.value.trim());
-    } catch {
-      return showFormError("That doesn’t look like a link.");
-    }
-    if (url.protocol !== "https:") return showFormError("The link has to start with https://");
-    void save(
-      () => client.from("albums").upsert({ slug, url: url.href }),
-      () => links.set(slug, url.href),
-    );
-  });
-
-  removeButton.addEventListener("click", () => {
-    if (!current) return;
-    const slug = current.dataset.slug!;
-    void save(
-      () => client.from("albums").delete().eq("slug", slug),
-      () => links.delete(slug),
-    );
-  });
 
   searchEl.addEventListener("input", render);
   filterButtons.forEach((button) =>
@@ -149,21 +137,262 @@ export function initAlbums(client: SupabaseClient) {
     }),
   );
 
+  // ---------- Saving ----------
+
+  const detailsOf = (album: Album): Details => ({
+    slug: album.slug,
+    title: album.title,
+    date: album.date,
+    show_date: album.showDate,
+    description: album.description,
+    featured: album.featured,
+    hidden: false,
+    cover_path: album.coverPath,
+  });
+
+  const saveDetails = (album: Album, hidden = false): Outcome =>
+    client.from("album_details").upsert({ ...detailsOf(album), hidden, updated_at: new Date().toISOString() });
+
+  const saveLink = (slug: string, url: string): Outcome =>
+    url ? client.from("albums").upsert({ slug, url }) : client.from("albums").delete().eq("slug", slug);
+
+  const toggleFeatured = async (album: Album, button: HTMLButtonElement) => {
+    if (busy) return;
+    const next = !album.featured;
+    if (next && featuredCount() >= MAX_FEATURED) {
+      pageError.textContent = `Only ${MAX_FEATURED} albums can be featured. Turn one off first.`;
+      pageError.hidden = false;
+      return;
+    }
+    pageError.hidden = true;
+    busy = true;
+    button.disabled = true;
+    const { error } = await saveDetails({ ...album, featured: next });
+    busy = false;
+    if (error) {
+      button.disabled = false;
+      pageError.textContent = "Couldn’t save that. Please try again.";
+      pageError.hidden = false;
+      return;
+    }
+    album.featured = next;
+    render();
+  };
+
+  const removeAlbum = async (album: Album) => {
+    if (busy || !confirm(`Remove “${album.title}” from the site?`)) return;
+    busy = true;
+    // An album from a site file can only be hidden; one added here is deleted.
+    const { error } = album.fromFile
+      ? await saveDetails(album, true)
+      : await client.from("album_details").delete().eq("slug", album.slug);
+    if (!error) await client.from("albums").delete().eq("slug", album.slug);
+    busy = false;
+    if (error) {
+      pageError.textContent = "Couldn’t remove that. Please try again.";
+      pageError.hidden = false;
+      return;
+    }
+    albums.delete(album.slug);
+    links.delete(album.slug);
+    closeDrawer();
+    render();
+  };
+
+  // ---------- The side panel ----------
+
+  const drawer = $("[data-drawer]");
+  const backdrop = $("[data-drawer-backdrop]");
+  const form = $<HTMLFormElement>("[data-form]");
+  const titleEl = $<HTMLInputElement>("[data-title]", form);
+  const dateEl = $<HTMLInputElement>("[data-date]", form);
+  const showDateEl = $<HTMLButtonElement>("[data-show-date]", form);
+  const coverImg = $<HTMLImageElement>("[data-cover-preview]", form);
+  const coverFile = $<HTMLInputElement>("[data-cover-file]", form);
+  const coverLabel = $("[data-cover-label]", form);
+  const descriptionEl = $<HTMLTextAreaElement>("[data-description]", form);
+  const linkEl = $<HTMLInputElement>("[data-link]", form);
+  const featuredEl = $<HTMLButtonElement>("[data-featured]", form);
+  const featuredHint = $("[data-featured-hint]", form);
+  const removeButton = $<HTMLButtonElement>("[data-remove]", form);
+  const formError = $("[data-form-error]", form);
+  let current: Album | null = null; // null while adding a new album
+  let pendingCover: File | null = null;
+  let previewUrl = "";
+
+  const showFormError = (message: string) => {
+    formError.textContent = message;
+    formError.hidden = message === "";
+  };
+
+  const setSwitch = (button: HTMLButtonElement, on: boolean) => button.setAttribute("aria-checked", String(on));
+  const isOn = (button: HTMLButtonElement) => button.getAttribute("aria-checked") === "true";
+  [showDateEl, featuredEl].forEach((button) =>
+    button.addEventListener("click", () => setSwitch(button, !isOn(button))),
+  );
+
+  const closeDrawer = () => {
+    drawer.hidden = true;
+    backdrop.hidden = true;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = "";
+  };
+
+  const openDrawer = (album: Album | null) => {
+    current = album;
+    pendingCover = null;
+    coverFile.value = "";
+    $("[data-drawer-heading]").textContent = album ? "Edit album" : "Add album";
+    titleEl.value = album?.title ?? "";
+    dateEl.value = album?.date ?? new Date().toISOString().slice(0, 10);
+    setSwitch(showDateEl, album?.showDate ?? true);
+    coverImg.src = album?.coverLarge ?? "";
+    coverImg.hidden = !album;
+    coverLabel.textContent = album ? "Replace photo" : "Choose photo";
+    descriptionEl.value = album?.description ?? "";
+    linkEl.value = album ? linkOf(album) : "";
+    setSwitch(featuredEl, album?.featured ?? false);
+    featuredHint.textContent = `Shows in the Featured albums row. ${featuredCount()} of ${MAX_FEATURED} used.`;
+    removeButton.hidden = !album;
+    showFormError("");
+    drawer.hidden = false;
+    backdrop.hidden = false;
+    titleEl.focus();
+  };
+
+  coverFile.addEventListener("change", () => {
+    pendingCover = coverFile.files?.[0] ?? null;
+    if (!pendingCover) return;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(pendingCover);
+    coverImg.src = previewUrl;
+    coverImg.hidden = false;
+  });
+
+  $<HTMLButtonElement>("[data-add]").addEventListener("click", () => openDrawer(null));
+  drawer.querySelectorAll("[data-drawer-close]").forEach((button) => button.addEventListener("click", closeDrawer));
+  backdrop.addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !drawer.hidden) closeDrawer();
+  });
+  removeButton.addEventListener("click", () => current && void removeAlbum(current));
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (busy) return;
+
+    const title = titleEl.value.trim();
+    if (!title) return showFormError("Give the album a title.");
+    if (!dateEl.value) return showFormError("Pick the date of the event.");
+    const link = linkEl.value.trim();
+    if (link) {
+      try {
+        if (new URL(link).protocol !== "https:") throw new Error();
+      } catch {
+        return showFormError("The Google Photos link has to start with https://");
+      }
+    }
+    const featured = isOn(featuredEl);
+    if (featured && !current?.featured && featuredCount() >= MAX_FEATURED) {
+      return showFormError(`Only ${MAX_FEATURED} albums can be featured. Turn one off first.`);
+    }
+    if (!current && !pendingCover) return showFormError("Choose a cover photo.");
+
+    let slug = current?.slug ?? "";
+    if (!current) {
+      const base = `${slugify(title) || "album"}-${dateEl.value.slice(0, 4)}`;
+      slug = base;
+      for (let n = 2; albums.has(slug); n += 1) slug = `${base}-${n}`;
+    }
+
+    busy = true;
+    const buttons = form.querySelectorAll("button");
+    buttons.forEach((button) => (button.disabled = true));
+    const fail = (message: string) => {
+      busy = false;
+      buttons.forEach((button) => (button.disabled = false));
+      showFormError(message);
+    };
+    showFormError("");
+
+    let coverPath = current?.coverPath ?? null;
+    if (pendingCover) {
+      try {
+        const path = `${slug}-${Date.now()}.jpg`;
+        const { error } = await client.storage
+          .from(BUCKET)
+          .upload(path, await shrink(pendingCover), { contentType: "image/jpeg" });
+        if (error) throw error;
+        coverPath = path;
+      } catch {
+        return fail("Couldn’t upload that photo. Try a smaller JPG or PNG.");
+      }
+    }
+
+    const next: Album = {
+      slug,
+      title,
+      date: dateEl.value,
+      showDate: isOn(showDateEl),
+      description: descriptionEl.value.trim(),
+      featured,
+      cover: coverPath ? coverUrl(coverPath) : (current?.cover ?? ""),
+      coverLarge: coverPath ? coverUrl(coverPath) : (current?.coverLarge ?? ""),
+      coverPath,
+      fromFile: current?.fromFile ?? false,
+      fileLink: current?.fileLink ?? "",
+    };
+
+    const saved = await saveDetails(next);
+    if (saved.error) return fail("Couldn’t save that. Please try again.");
+    if (link !== linkOf(next)) {
+      const linkSaved = await saveLink(slug, link);
+      if (linkSaved.error) return fail("Saved the details, but the link didn’t save. Please try again.");
+    }
+    busy = false;
+    buttons.forEach((button) => (button.disabled = false));
+
+    albums.set(slug, next);
+    if (link) links.set(slug, link);
+    else links.delete(slug);
+    closeDrawer();
+    render();
+  });
+
   // ---------- Start ----------
 
-  rows.forEach(drawRow);
   render();
-  void client
-    .from("albums")
-    .select("slug, url")
-    .then(({ data, error }) => {
-      if (error) {
-        pageError.textContent = "Couldn’t load the album links. Please refresh.";
-        pageError.hidden = false;
-        return;
+  void Promise.all([
+    client.from("albums").select("slug, url"),
+    client.from("album_details").select("slug, title, date, show_date, description, featured, hidden, cover_path"),
+  ]).then(([linkRows, detailRows]) => {
+    if (linkRows.error || detailRows.error) {
+      pageError.textContent = "Couldn’t load the albums. Please refresh.";
+      pageError.hidden = false;
+      return;
+    }
+    for (const row of linkRows.data ?? []) links.set(row.slug as string, row.url as string);
+    for (const row of (detailRows.data ?? []) as Details[]) {
+      if (row.hidden) {
+        albums.delete(row.slug);
+        continue;
       }
-      for (const row of data ?? []) links.set(row.slug as string, row.url as string);
-      rows.forEach(drawRow);
-      render();
-    });
+      const base = albums.get(row.slug);
+      const cover = row.cover_path ? coverUrl(row.cover_path) : null;
+      albums.set(row.slug, {
+        slug: row.slug,
+        title: row.title,
+        date: row.date,
+        showDate: row.show_date,
+        description: row.description,
+        featured: row.featured,
+        cover: cover ?? base?.cover ?? "",
+        coverLarge: cover ?? base?.coverLarge ?? "",
+        coverPath: row.cover_path,
+        fromFile: base?.fromFile ?? false,
+        fileLink: base?.fileLink ?? "",
+      });
+    }
+    render();
+  });
 }
