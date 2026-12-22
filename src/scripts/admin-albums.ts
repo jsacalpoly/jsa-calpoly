@@ -82,6 +82,30 @@ export function initAlbums(client: SupabaseClient) {
   let filter: Filter = "all";
   let busy = false;
 
+  // ---------- Publishing ----------
+  // The Photos page is built from these edits, so after a change the site is rebuilt (the Supabase function
+  // publish-site asks Cloudflare to do it). Several quick edits share one rebuild.
+  const publishEl = $("[data-publish-status]");
+  let publishTimer: ReturnType<typeof setTimeout> | undefined;
+  const showPublish = (message: string, failed = false) => {
+    publishEl.textContent = message;
+    publishEl.dataset.state = failed ? "failed" : "ok";
+    publishEl.hidden = message === "";
+  };
+  const publishSoon = () => {
+    showPublish("Saved. Publishing the site…");
+    clearTimeout(publishTimer);
+    publishTimer = setTimeout(async () => {
+      const { error } = await client.functions.invoke("publish-site");
+      if (error)
+        showPublish(
+          "Saved, but the site couldn’t be republished. It will update the next time the site is published.",
+          true,
+        );
+      else showPublish("Published. Your changes will be live in about a minute.");
+    }, 4000);
+  };
+
   const coverUrl = (path: string) => client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 
   for (const item of JSON.parse($("#album-data").textContent ?? "[]") as Omit<Album, "coverPath" | "fromFile">[]) {
@@ -171,6 +195,7 @@ export function initAlbums(client: SupabaseClient) {
     links.delete(album.slug);
     closeDrawer();
     render();
+    publishSoon();
   };
 
   // ---------- The side panel ----------
@@ -332,6 +357,8 @@ export function initAlbums(client: SupabaseClient) {
       fileLink: current?.fileLink ?? "",
     };
 
+    const before = current ? JSON.stringify({ ...current, fileLink: "" }) : "";
+    const changed = before !== JSON.stringify({ ...next, fileLink: "" });
     const saved = await saveDetails(next);
     if (saved.error) return fail("Couldn’t save that. Please try again.");
     if (link !== linkOf(next)) {
@@ -346,6 +373,7 @@ export function initAlbums(client: SupabaseClient) {
     else links.delete(slug);
     closeDrawer();
     render();
+    if (changed) publishSoon();
   });
 
   // ---------- Start ----------

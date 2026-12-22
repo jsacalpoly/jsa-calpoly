@@ -163,9 +163,10 @@ const albums = await Promise.all(
           </section>
 
           <p class="note note--center">
-            Featured albums appear at the top of the Photos page for everyone. Keep it to 3–5. Changes show on the
-            Photos page the next time the site is published.
+            Featured albums appear at the top of the Photos page for everyone. Keep it to 3–5. Edits go live about a
+            minute after you save.
           </p>
+          <p class="publish" data-publish-status role="status" hidden></p>
 
           <div class="drawer-backdrop" data-drawer-backdrop hidden></div>
           <aside class="drawer" data-drawer role="dialog" aria-modal="true" aria-labelledby="drawer-heading" hidden>
@@ -849,6 +850,21 @@ const albums = await Promise.all(
 
   .linklike--danger {
     color: var(--color-red);
+  }
+
+  .publish {
+    margin-top: 8px;
+    color: var(--color-green);
+    font-size: 14px;
+    text-align: center;
+  }
+
+  .publish[data-state="failed"] {
+    color: var(--color-red);
+  }
+
+  .publish[hidden] {
+    display: none;
   }
 
   .note--center {
