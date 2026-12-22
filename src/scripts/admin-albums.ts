@@ -25,14 +25,10 @@ export function initAlbums(client: SupabaseClient) {
 
   const drawRow = (row: HTMLElement) => {
     const status = row.querySelector<HTMLElement>("[data-status]")!;
-    const edit = row.querySelector<HTMLButtonElement>("[data-edit]")!;
     const inFile = fileLink(row) !== "";
     const linked = links.has(row.dataset.slug!);
     status.dataset.state = inFile ? "file" : linked ? "linked" : "missing";
     status.textContent = inFile ? "Linked in the site file" : linked ? "Linked" : "No link yet";
-    // Featured albums get their link from the site file for now, so there is nothing to edit here.
-    edit.hidden = inFile;
-    edit.textContent = linked ? "Edit" : "Add link";
   };
 
   const render = () => {
@@ -52,84 +48,97 @@ export function initAlbums(client: SupabaseClient) {
     );
   };
 
-  // ---------- Editing one row ----------
+  // ---------- The side panel ----------
 
-  const closeForms = () =>
-    rows.forEach((row) => {
-      row.querySelector<HTMLElement>("[data-form]")!.hidden = true;
-    });
+  const drawer = document.querySelector<HTMLElement>("[data-drawer]")!;
+  const backdrop = document.querySelector<HTMLElement>("[data-drawer-backdrop]")!;
+  const form = drawer.querySelector<HTMLFormElement>("[data-form]")!;
+  const input = form.querySelector<HTMLInputElement>("[data-input]")!;
+  const removeButton = form.querySelector<HTMLButtonElement>("[data-remove]")!;
+  const formError = form.querySelector<HTMLElement>("[data-form-error]")!;
+  const fileNote = drawer.querySelector<HTMLElement>("[data-drawer-file]")!;
+  let current: HTMLElement | null = null; // the album being edited
 
-  const showFormError = (row: HTMLElement, message: string) => {
-    const el = row.querySelector<HTMLElement>("[data-form-error]")!;
-    el.textContent = message;
-    el.hidden = message === "";
+  const showFormError = (message: string) => {
+    formError.textContent = message;
+    formError.hidden = message === "";
   };
 
-  const openForm = (row: HTMLElement) => {
-    closeForms();
-    rows.forEach((other) => showFormError(other, ""));
-    const form = row.querySelector<HTMLFormElement>("[data-form]")!;
-    const input = form.querySelector<HTMLInputElement>("[data-input]")!;
-    input.value = links.get(row.dataset.slug!) ?? "";
-    form.querySelector<HTMLElement>("[data-remove]")!.hidden = !links.has(row.dataset.slug!);
-    form.hidden = false;
-    input.focus();
+  const closeDrawer = () => {
+    drawer.hidden = true;
+    backdrop.hidden = true;
+    current = null;
   };
 
-  // Runs one change at a time. The database has the last word; a refused change shows its message in the row.
-  const save = async (
-    row: HTMLElement,
-    work: () => PromiseLike<{ error: { message: string } | null }>,
-    after: () => void,
-  ) => {
-    if (busy) return;
+  const openDrawer = (row: HTMLElement) => {
+    current = row;
+    const slug = row.dataset.slug!;
+    const inFile = fileLink(row) !== "";
+    drawer.querySelector<HTMLImageElement>("[data-drawer-photo]")!.src = row.dataset.cover ?? "";
+    drawer.querySelector<HTMLElement>("[data-drawer-title]")!.textContent = row.dataset.name ?? "";
+    drawer.querySelector<HTMLElement>("[data-drawer-meta]")!.textContent = row.dataset.date ?? "";
+    input.value = links.get(slug) ?? "";
+    removeButton.hidden = !links.has(slug);
+    form.hidden = inFile;
+    fileNote.hidden = !inFile;
+    showFormError("");
+    drawer.hidden = false;
+    backdrop.hidden = false;
+    if (!inFile) input.focus();
+  };
+
+  // Runs one change at a time. The database has the last word; a refused change shows its message in the panel.
+  const save = async (work: () => PromiseLike<{ error: { message: string } | null }>, after: () => void) => {
+    if (busy || !current) return;
     busy = true;
-    row.querySelectorAll("button").forEach((button) => (button.disabled = true));
-    showFormError(row, "");
+    const buttons = drawer.querySelectorAll("button");
+    buttons.forEach((button) => (button.disabled = true));
+    showFormError("");
     const { error } = await work();
-    row.querySelectorAll("button").forEach((button) => (button.disabled = false));
+    buttons.forEach((button) => (button.disabled = false));
     busy = false;
     if (error) {
-      showFormError(row, "Couldn’t save that. Please try again.");
+      showFormError("Couldn’t save that. Please try again.");
       return;
     }
+    const row = current;
     after();
-    closeForms();
+    closeDrawer();
     drawRow(row);
     render();
   };
 
-  rows.forEach((row) => {
-    const slug = row.dataset.slug!;
-    const form = row.querySelector<HTMLFormElement>("[data-form]")!;
-    const input = form.querySelector<HTMLInputElement>("[data-input]")!;
+  rows.forEach((row) => row.querySelector("[data-open]")!.addEventListener("click", () => openDrawer(row)));
+  drawer.querySelectorAll("[data-drawer-close]").forEach((button) => button.addEventListener("click", closeDrawer));
+  backdrop.addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !drawer.hidden) closeDrawer();
+  });
 
-    row.querySelector("[data-edit]")!.addEventListener("click", () => openForm(row));
-    form.querySelector("[data-cancel]")!.addEventListener("click", closeForms);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!current) return;
+    const slug = current.dataset.slug!;
+    let url: URL;
+    try {
+      url = new URL(input.value.trim());
+    } catch {
+      return showFormError("That doesn’t look like a link.");
+    }
+    if (url.protocol !== "https:") return showFormError("The link has to start with https://");
+    void save(
+      () => client.from("albums").upsert({ slug, url: url.href }),
+      () => links.set(slug, url.href),
+    );
+  });
 
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      let url: URL;
-      try {
-        url = new URL(input.value.trim());
-      } catch {
-        return showFormError(row, "That doesn’t look like a link.");
-      }
-      if (url.protocol !== "https:") return showFormError(row, "The link has to start with https://");
-      void save(
-        row,
-        () => client.from("albums").upsert({ slug, url: url.href }),
-        () => links.set(slug, url.href),
-      );
-    });
-
-    form.querySelector("[data-remove]")!.addEventListener("click", () => {
-      void save(
-        row,
-        () => client.from("albums").delete().eq("slug", slug),
-        () => links.delete(slug),
-      );
-    });
+  removeButton.addEventListener("click", () => {
+    if (!current) return;
+    const slug = current.dataset.slug!;
+    void save(
+      () => client.from("albums").delete().eq("slug", slug),
+      () => links.delete(slug),
+    );
   });
 
   searchEl.addEventListener("input", render);

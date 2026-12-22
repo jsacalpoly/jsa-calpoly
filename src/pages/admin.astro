@@ -20,7 +20,8 @@ const albums = await Promise.all(
           })
         : "",
       fileLink: event.data.album ?? "",
-      cover: (await getImage({ src: event.data.cover, width: 96, height: 72, format: "webp" })).src,
+      cover: (await getImage({ src: event.data.cover, width: 112, height: 84, format: "webp" })).src,
+      coverLarge: (await getImage({ src: event.data.cover, width: 800, height: 600, format: "webp" })).src,
     })),
 );
 ---
@@ -158,43 +159,24 @@ const albums = await Promise.all(
                   data-album
                   data-slug={album.slug}
                   data-title={album.title.toLowerCase()}
+                  data-name={album.title}
+                  data-date={album.date}
+                  data-cover={album.coverLarge}
                   data-file-link={album.fileLink}
                 >
-                  <img class="album__thumb" src={album.cover} width="48" height="36" alt="" loading="lazy" />
-                  <div class="album__info">
-                    <p class="album__title">{album.title}</p>
-                    <p class="album__meta">
-                      {album.date && <span>{album.date} · </span>}
-                      <span class="album__status" data-status />
-                    </p>
-                  </div>
-                  <div class="album__actions">
-                    <button class="linklike album__edit" type="button" data-edit>
-                      Add link
-                    </button>
-                  </div>
-                  <form class="album__form" data-form hidden>
-                    <input
-                      class="album__input"
-                      type="url"
-                      placeholder="Paste the Google Photos link"
-                      aria-label={`Google Photos link for ${album.title}`}
-                      data-input
-                      required
-                    />
-                    <div class="album__buttons">
-                      <button class="btn btn--primary" type="submit">
-                        Save
-                      </button>
-                      <button class="btn" type="button" data-cancel>
-                        Cancel
-                      </button>
-                      <button class="btn btn--danger" type="button" data-remove hidden>
-                        Remove link
-                      </button>
-                    </div>
-                    <p class="album__error" role="alert" data-form-error hidden />
-                  </form>
+                  <button class="album__open" type="button" data-open>
+                    <img class="album__thumb" src={album.cover} width="56" height="42" alt="" loading="lazy" />
+                    <span class="album__info">
+                      <span class="album__title">{album.title}</span>
+                      <span class="album__meta">
+                        {album.date && <span>{album.date} · </span>}
+                        <span class="album__status" data-status />
+                      </span>
+                    </span>
+                    <span class="album__go" aria-hidden="true">
+                      ›
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -206,6 +188,55 @@ const albums = await Promise.all(
               <span data-album-count></span>
             </footer>
           </section>
+
+          <div class="drawer-backdrop" data-drawer-backdrop hidden></div>
+          <aside class="drawer" data-drawer role="dialog" aria-modal="true" aria-labelledby="drawer-heading" hidden>
+            <header class="drawer__head">
+              <h2 class="drawer__heading" id="drawer-heading">
+                Edit album
+              </h2>
+              <button class="drawer__close" type="button" data-drawer-close aria-label="Close">
+                ×
+              </button>
+            </header>
+            <img class="drawer__photo" data-drawer-photo alt="" />
+            <div class="drawer__body">
+              <p class="drawer__title" data-drawer-title></p>
+              <p class="drawer__meta" data-drawer-meta></p>
+
+              <form class="drawer__form" data-form>
+                <label class="drawer__label" for="album-link">
+                  Google Photos link
+                </label>
+                <input
+                  class="drawer__input"
+                  id="album-link"
+                  type="url"
+                  placeholder="https://photos.app.goo.gl/…"
+                  autocomplete="off"
+                  data-input
+                  required
+                />
+                <p class="drawer__hint">Approved members open this when they press “Open album”.</p>
+                <p class="drawer__error" role="alert" data-form-error hidden></p>
+                <div class="drawer__buttons">
+                  <button class="btn btn--primary" type="submit">
+                    Save
+                  </button>
+                  <button class="btn" type="button" data-drawer-close>
+                    Cancel
+                  </button>
+                  <button class="btn btn--danger drawer__remove" type="button" data-remove hidden>
+                    Remove link
+                  </button>
+                </div>
+              </form>
+
+              <p class="drawer__hint" data-drawer-file hidden>
+                This featured album keeps its link in the site files for now, so it can’t be changed here yet.
+              </p>
+            </div>
+          </aside>
 
           <p class="note">
             Featured albums keep their link in the site files for now. They show here, but can’t be changed yet.
@@ -611,8 +642,10 @@ const albums = await Promise.all(
   }
 
   [data-group-panel][hidden],
-  .album__form[hidden],
-  .album__error[hidden],
+  .drawer[hidden],
+  .drawer-backdrop[hidden],
+  .drawer__error[hidden],
+  [data-drawer-file][hidden],
   [data-remove][hidden] {
     display: none;
   }
@@ -656,11 +689,6 @@ const albums = await Promise.all(
   }
 
   .album {
-    display: grid;
-    grid-template-columns: 48px 1fr auto;
-    align-items: center;
-    gap: 14px;
-    padding: 14px 28px;
     border-bottom: 1px solid var(--color-divider);
   }
 
@@ -668,31 +696,54 @@ const albums = await Promise.all(
     display: none;
   }
 
+  .album__open {
+    display: grid;
+    grid-template-columns: 56px 1fr auto;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    padding: 14px 28px;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .album__open:hover {
+    background: #fafafa;
+  }
+
   .album__thumb {
-    width: 48px;
-    height: 36px;
+    width: 56px;
+    height: 42px;
     border-radius: 4px;
     background: #eee;
     object-fit: cover;
   }
 
+  .album__title,
+  .album__meta {
+    display: block;
+  }
+
   .album__title {
     color: var(--color-ink);
-    font-size: 15px;
+    font-size: 16px;
     font-weight: var(--weight-medium);
   }
 
   .album__meta {
     color: var(--color-muted);
-    font-size: 12px;
+    font-size: 14px;
     font-weight: var(--weight-light);
   }
 
   .album__status::before {
     content: "";
     display: inline-block;
-    width: 7px;
-    height: 7px;
+    width: 8px;
+    height: 8px;
     margin-right: 6px;
     border-radius: 50%;
     background: #e0a030;
@@ -707,38 +758,123 @@ const albums = await Promise.all(
     color: #9a6a10;
   }
 
-  .album__actions {
-    font-size: 13px;
+  .album__go {
+    color: var(--color-muted);
+    font-size: 24px;
+    line-height: 1;
+  }
+
+  /* The side panel where one album is edited */
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background: rgb(0 0 0 / 30%);
+  }
+
+  .drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 100;
+    width: 460px;
+    max-width: 100%;
+    overflow-y: auto;
+    background: var(--color-white);
+    box-shadow: -8px 0 32px rgb(0 0 0 / 14%);
+  }
+
+  .drawer__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 28px;
+    border-bottom: 1px solid var(--color-divider);
+  }
+
+  .drawer__heading {
+    font-size: 18px;
     font-weight: var(--weight-medium);
   }
 
-  .album__form {
-    display: flex;
-    grid-column: 1 / -1;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
+  .drawer__close {
+    padding: 0 6px;
+    border: 0;
+    background: none;
+    color: var(--color-muted);
+    font-size: 28px;
+    line-height: 1;
+    cursor: pointer;
   }
 
-  .album__input {
-    flex: 1;
-    min-width: 240px;
-    padding: 9px 12px;
-    border: 1px solid var(--color-ink);
-    border-radius: 4px;
-    font: inherit;
+  .drawer__photo {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    background: #eee;
+    object-fit: cover;
+  }
+
+  .drawer__body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 24px 28px 32px;
+  }
+
+  .drawer__title {
+    color: var(--color-ink);
+    font-size: 20px;
+    font-weight: var(--weight-medium);
+  }
+
+  .drawer__meta {
+    color: var(--color-muted);
     font-size: 14px;
   }
 
-  .album__buttons {
+  .drawer__form {
     display: flex;
+    flex-direction: column;
     gap: 8px;
+    margin-top: 18px;
   }
 
-  .album__error {
-    flex-basis: 100%;
+  .drawer__label {
+    color: var(--color-ink);
+    font-size: 14px;
+    font-weight: var(--weight-medium);
+  }
+
+  .drawer__input {
+    padding: 12px 14px;
+    border: 1px solid var(--color-ink);
+    border-radius: 4px;
+    font: inherit;
+    font-size: 15px;
+  }
+
+  .drawer__hint {
+    color: var(--color-muted);
+    font-size: 14px;
+    font-weight: var(--weight-light);
+  }
+
+  .drawer__error {
     color: var(--color-red);
-    font-size: 13px;
+    font-size: 14px;
+  }
+
+  .drawer__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .drawer__remove {
+    margin-left: auto;
   }
 
   /* ---------- Phone, from the mobile Figma frame ---------- */
@@ -817,14 +953,22 @@ const albums = await Promise.all(
       height: 40px;
     }
 
-    .album {
+    .album__open {
       gap: 12px;
       padding: 12px 14px;
     }
 
-    .album__input {
-      min-width: 0;
-      width: 100%;
+    /* On phones the panel is a sheet that comes up from the bottom */
+    .drawer {
+      top: auto;
+      width: auto;
+      left: 0;
+      max-height: 90vh;
+      border-radius: 16px 16px 0 0;
+    }
+
+    .drawer__photo {
+      aspect-ratio: 16 / 9;
     }
 
     .tabs {
