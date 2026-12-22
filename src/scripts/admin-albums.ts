@@ -109,8 +109,6 @@ export function initAlbums(client: SupabaseClient) {
       $<HTMLImageElement>("[data-thumb]", row).src = album.cover;
       $("[data-title]", row).textContent = album.title;
       $("[data-date]", row).textContent = album.showDate ? formatDate(album.date) : "Date not shown";
-      const feature = $<HTMLButtonElement>("[data-feature]", row);
-      feature.setAttribute("aria-checked", String(album.featured));
       const linkEl = $("[data-link]", row);
       linkEl.textContent = link ? link.replace(/^https:\/\//, "") : "No link yet";
       linkEl.dataset.state = link ? "linked" : "missing";
@@ -118,7 +116,6 @@ export function initAlbums(client: SupabaseClient) {
       $("[data-open]", row).addEventListener("click", () => openDrawer(album));
       $("[data-edit]", row).addEventListener("click", () => openDrawer(album));
       $("[data-delete]", row).addEventListener("click", () => void removeAlbum(album));
-      feature.addEventListener("click", () => void toggleFeatured(album, feature));
       list.append(row);
     }
     emptyEl.hidden = shown > 0;
@@ -155,29 +152,6 @@ export function initAlbums(client: SupabaseClient) {
 
   const saveLink = (slug: string, url: string): Outcome =>
     url ? client.from("albums").upsert({ slug, url }) : client.from("albums").delete().eq("slug", slug);
-
-  const toggleFeatured = async (album: Album, button: HTMLButtonElement) => {
-    if (busy) return;
-    const next = !album.featured;
-    if (next && featuredCount() >= MAX_FEATURED) {
-      pageError.textContent = `Only ${MAX_FEATURED} albums can be featured. Turn one off first.`;
-      pageError.hidden = false;
-      return;
-    }
-    pageError.hidden = true;
-    busy = true;
-    button.disabled = true;
-    const { error } = await saveDetails({ ...album, featured: next });
-    busy = false;
-    if (error) {
-      button.disabled = false;
-      pageError.textContent = "Couldn’t save that. Please try again.";
-      pageError.hidden = false;
-      return;
-    }
-    album.featured = next;
-    render();
-  };
 
   const removeAlbum = async (album: Album) => {
     if (busy || !confirm(`Remove “${album.title}” from the site?`)) return;
@@ -231,14 +205,29 @@ export function initAlbums(client: SupabaseClient) {
     button.addEventListener("click", () => setSwitch(button, !isOn(button))),
   );
 
+  let closeTimer: ReturnType<typeof setTimeout> | undefined;
+
   const closeDrawer = () => {
-    drawer.hidden = true;
-    backdrop.hidden = true;
+    if (drawer.hidden || drawer.dataset.closing !== undefined) return;
+    drawer.dataset.closing = "";
+    backdrop.dataset.closing = "";
+    closeTimer = setTimeout(
+      () => {
+        drawer.hidden = true;
+        backdrop.hidden = true;
+        delete drawer.dataset.closing;
+        delete backdrop.dataset.closing;
+      },
+      matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 150,
+    );
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = "";
   };
 
   const openDrawer = (album: Album | null) => {
+    clearTimeout(closeTimer);
+    delete drawer.dataset.closing;
+    delete backdrop.dataset.closing;
     current = album;
     pendingCover = null;
     coverFile.value = "";

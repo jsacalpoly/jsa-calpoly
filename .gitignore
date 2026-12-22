@@ -7,3 +7,6 @@ dist/
 .DS_Store
 *.log
 !.env.example
+
+# Private data kept next to the schema, never committed (e.g. the Google Photos links)
+*.local.sql

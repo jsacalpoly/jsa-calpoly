@@ -149,7 +149,6 @@ const albums = await Promise.all(
 
             <div class="album album--head" aria-hidden="true">
               <span>Event</span>
-              <span>Featured</span>
               <span>Google Photos link</span>
               <span></span>
             </div>
@@ -294,14 +293,6 @@ const albums = await Promise.all(
             <span class="album__meta" data-date></span>
           </span>
         </button>
-        <button
-          class="switch"
-          type="button"
-          role="switch"
-          aria-checked="false"
-          data-feature
-          aria-label="Featured"
-        ></button>
         <span class="album__link" data-link></span>
         <span class="album__actions">
           <button class="linklike" type="button" data-edit>
@@ -756,7 +747,7 @@ const albums = await Promise.all(
 
   .album {
     display: grid;
-    grid-template-columns: minmax(0, 1.5fr) 110px minmax(0, 1.4fr) 120px;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.4fr) 120px;
     align-items: center;
     gap: 16px;
     padding: 12px 28px;
@@ -904,7 +895,28 @@ const albums = await Promise.all(
   }
 
   /* The side panel where one album is edited */
+  @keyframes drawer-in {
+    from {
+      transform: translateX(32px);
+      opacity: 0;
+    }
+  }
+
+  @keyframes drawer-in-up {
+    from {
+      transform: translateY(32px);
+      opacity: 0;
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
   .drawer-backdrop {
+    animation: fade-in 0.2s ease-out;
     position: fixed;
     inset: 0;
     z-index: 90;
@@ -921,6 +933,20 @@ const albums = await Promise.all(
     max-width: 100%;
     background: var(--color-white);
     box-shadow: -8px 0 32px rgb(0 0 0 / 14%);
+    animation: drawer-in 0.22s ease-out;
+  }
+
+  .drawer[data-closing],
+  .drawer-backdrop[data-closing] {
+    opacity: 0;
+    transition: opacity 0.15s ease-in;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .drawer,
+    .drawer-backdrop {
+      animation: none;
+    }
   }
 
   .drawer__form {
@@ -1182,6 +1208,7 @@ const albums = await Promise.all(
       width: auto;
       max-height: 92vh;
       border-radius: 16px 16px 0 0;
+      animation-name: drawer-in-up;
     }
 
     .drawer__head,
