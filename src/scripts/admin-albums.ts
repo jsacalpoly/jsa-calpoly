@@ -97,6 +97,10 @@ export function initAlbums(client: SupabaseClient) {
     clearTimeout(publishTimer);
     publishTimer = setTimeout(async () => {
       const { error } = await client.functions.invoke("publish-site");
+      if (error) {
+        const body = error.context instanceof Response ? await error.context.text().catch(() => "") : "";
+        console.error("Publishing the site failed:", error.message, body);
+      }
       if (error)
         showPublish(
           "Saved, but the site couldn’t be republished. It will update the next time the site is published.",
