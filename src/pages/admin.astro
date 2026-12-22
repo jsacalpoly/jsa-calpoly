@@ -166,7 +166,7 @@ const albums = await Promise.all(
             Featured albums appear at the top of the Photos page for everyone. Keep it to 3–5. Edits go live about a
             minute after you save.
           </p>
-          <p class="publish" data-publish-status role="status" hidden></p>
+          <p class="toast" data-publish-status role="status" hidden></p>
 
           <div class="drawer-backdrop" data-drawer-backdrop hidden></div>
           <aside class="drawer" data-drawer role="dialog" aria-modal="true" aria-labelledby="drawer-heading" hidden>
@@ -852,19 +852,43 @@ const albums = await Promise.all(
     color: var(--color-red);
   }
 
-  .publish {
-    margin-top: 8px;
-    color: var(--color-green);
+  /* The little popup that says an edit is being published */
+  .toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    z-index: 120;
+    max-width: calc(100vw - 32px);
+    padding: 12px 20px;
+    border-radius: 8px;
+    background: var(--color-ink);
+    box-shadow: 0 6px 24px rgb(0 0 0 / 22%);
+    color: var(--color-white);
     font-size: 14px;
     text-align: center;
+    transform: translateX(-50%);
+    animation: toast-in 0.2s ease-out;
   }
 
-  .publish[data-state="failed"] {
-    color: var(--color-red);
+  .toast[data-state="failed"] {
+    background: var(--color-red);
   }
 
-  .publish[hidden] {
+  .toast[hidden] {
     display: none;
+  }
+
+  @keyframes toast-in {
+    from {
+      transform: translate(-50%, 12px);
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .toast {
+      animation: none;
+    }
   }
 
   .note--center {

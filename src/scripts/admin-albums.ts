@@ -91,13 +91,17 @@ export function initAlbums(client: SupabaseClient) {
   // publish-site asks Cloudflare to do it). Several quick edits share one rebuild.
   const publishEl = $("[data-publish-status]");
   let publishTimer: ReturnType<typeof setTimeout> | undefined;
-  const showPublish = (message: string, failed = false) => {
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  // A small popup. "Publishing…" stays until the answer comes, then the popup goes away by itself.
+  const showPublish = (message: string, state: "working" | "ok" | "failed" = "ok") => {
+    clearTimeout(toastTimer);
     publishEl.textContent = message;
-    publishEl.dataset.state = failed ? "failed" : "ok";
-    publishEl.hidden = message === "";
+    publishEl.dataset.state = state;
+    publishEl.hidden = false;
+    if (state !== "working") toastTimer = setTimeout(() => (publishEl.hidden = true), state === "ok" ? 5000 : 9000);
   };
   const publishSoon = () => {
-    showPublish("Saved. Publishing the site…");
+    showPublish("Saved. Publishing the site…", "working");
     clearTimeout(publishTimer);
     publishTimer = setTimeout(async () => {
       const { error } = await client.functions.invoke(PUBLISH_FUNCTION);
@@ -108,9 +112,9 @@ export function initAlbums(client: SupabaseClient) {
       if (error)
         showPublish(
           "Saved, but the site couldn’t be republished. It will update the next time the site is published.",
-          true,
+          "failed",
         );
-      else showPublish("Published. Your changes will be live in about a minute.");
+      else showPublish("Published. Live in about a minute.");
     }, 4000);
   };
 
