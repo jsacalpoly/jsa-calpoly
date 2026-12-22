@@ -360,7 +360,10 @@ export function initAlbums(client: SupabaseClient) {
     const before = current ? JSON.stringify({ ...current, fileLink: "" }) : "";
     const changed = before !== JSON.stringify({ ...next, fileLink: "" });
     const saved = await saveDetails(next);
-    if (saved.error) return fail("Couldn’t save that. Please try again.");
+    if (saved.error) {
+      console.error("Saving the album failed:", saved.error);
+      return fail("Couldn’t save that. Please try again.");
+    }
     if (link !== linkOf(next)) {
       const linkSaved = await saveLink(slug, link);
       if (linkSaved.error) return fail("Saved the details, but the link didn’t save. Please try again.");
