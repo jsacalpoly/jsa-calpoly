@@ -30,7 +30,7 @@ cover: ../../assets/events/pismo-2026.jpg
 this weekend jsa took a trip down to pismo beach!!
 ```
 
-**Where the Google Photos link goes.** Only members who have signed in and been approved can open an album, so the link does not go in the file (the repo is public). Add it to the `albums` table in Supabase instead: **Table Editor → albums → Insert row**, with `slug` set to the file name without `.md` (here `pismo-2026`) and `url` set to the Google Photos link. The "Open album" button appears for signed-in members once the row exists.
+**Where the Google Photos link goes.** Only members who have signed in and been approved can open an album, so the link does not go in the file (the repo is public). Sign in as an admin, open **Admin → Editing → Albums**, and press **Add link** (or **Edit**) next to the album. The link is saved in Supabase and the "Open album" button appears for signed-in members right away. Featured albums are the exception for now: their link is the `album:` line in the file.
 
 **Featured albums.** An album marked `featured: true` is shown in the open "Featured albums" row, so anyone can open it. Keep its public link in the file, and keep the row to 3-5 albums:
 
