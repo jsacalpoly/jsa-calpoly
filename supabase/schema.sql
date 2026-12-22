@@ -257,3 +257,77 @@ create policy "Admins remove album links"
   using (public.is_admin());
 
 grant insert, update, delete on public.albums to authenticated;
+
+
+-- 13. Album details, edited from the admin page ------------------------------
+-- The photo albums are written as files in the site, and these rows sit on top of them: an admin can change an album's
+-- title, date, description, cover or featured spot, add a new album, or hide one. Anything not in this table stays
+-- as the site file has it. Details are public (the Photos page shows them to everyone); only the Google Photos link
+-- (section 5) is private. The Photos page reads this table when the site is built.
+
+create table if not exists public.album_details (
+  slug        text primary key check (slug ~ '^[a-z0-9-]{1,80}$'),
+  title       text not null check (char_length(title) between 1 and 120),
+  date        date not null,
+  show_date   boolean not null default true,
+  description text not null default '' check (char_length(description) <= 1000),
+  featured    boolean not null default false,
+  hidden      boolean not null default false,  -- an album that comes from a site file is hidden instead of deleted
+  cover_path  text check (cover_path is null or char_length(cover_path) <= 200),  -- file in the album-covers bucket
+  updated_at  timestamptz not null default now()
+);
+
+alter table public.album_details enable row level security;
+
+drop policy if exists "Anyone can read album details" on public.album_details;
+create policy "Anyone can read album details"
+  on public.album_details for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Admins add album details" on public.album_details;
+create policy "Admins add album details"
+  on public.album_details for insert
+  to authenticated
+  with check (public.is_admin());
+
+drop policy if exists "Admins change album details" on public.album_details;
+create policy "Admins change album details"
+  on public.album_details for update
+  to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+drop policy if exists "Admins remove album details" on public.album_details;
+create policy "Admins remove album details"
+  on public.album_details for delete
+  to authenticated
+  using (public.is_admin());
+
+grant select on public.album_details to anon, authenticated;
+grant insert, update, delete on public.album_details to authenticated;
+
+-- Cover photos live in a public bucket (anyone can see a cover, only admins can upload or remove one).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('album-covers', 'album-covers', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update
+  set public = true, file_size_limit = 5242880, allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
+
+drop policy if exists "Admins upload album covers" on storage.objects;
+create policy "Admins upload album covers"
+  on storage.objects for insert
+  to authenticated
+  with check (bucket_id = 'album-covers' and public.is_admin());
+
+drop policy if exists "Admins replace album covers" on storage.objects;
+create policy "Admins replace album covers"
+  on storage.objects for update
+  to authenticated
+  using (bucket_id = 'album-covers' and public.is_admin())
+  with check (bucket_id = 'album-covers' and public.is_admin());
+
+drop policy if exists "Admins remove album covers" on storage.objects;
+create policy "Admins remove album covers"
+  on storage.objects for delete
+  to authenticated
+  using (bucket_id = 'album-covers' and public.is_admin());
