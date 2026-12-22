@@ -7,6 +7,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 const MAX_FEATURED = 5;
 
+// The address of the Supabase function that rebuilds the site (supabase/functions/publish-site). Supabase's editor
+// gives a function a random address, shown at the end of its URL in Edge Functions.
+const PUBLISH_FUNCTION = "smart-endpoint";
+
 type Album = {
   slug: string;
   title: string;
@@ -96,7 +100,7 @@ export function initAlbums(client: SupabaseClient) {
     showPublish("Saved. Publishing the site…");
     clearTimeout(publishTimer);
     publishTimer = setTimeout(async () => {
-      const { error } = await client.functions.invoke("publish-site");
+      const { error } = await client.functions.invoke(PUBLISH_FUNCTION);
       if (error) {
         const body = error.context instanceof Response ? await error.context.text().catch(() => "") : "";
         console.error("Publishing the site failed:", error.message, body);
