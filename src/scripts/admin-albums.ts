@@ -272,8 +272,9 @@ export function initAlbums(client: SupabaseClient) {
     titleEl.value = album?.title ?? "";
     dateEl.value = album?.date ?? new Date().toISOString().slice(0, 10);
     setSwitch(showDateEl, album?.showDate ?? true);
-    coverImg.src = album?.coverLarge ?? "";
-    coverImg.hidden = !album;
+    // With no photo yet the box stays a plain gray block (an empty src would show a broken-image icon).
+    if (album?.coverLarge) coverImg.src = album.coverLarge;
+    else coverImg.removeAttribute("src");
     coverLabel.textContent = album ? "Replace photo" : "Choose photo";
     descriptionEl.value = album?.description ?? "";
     linkEl.value = album ? linkOf(album) : "";
@@ -292,7 +293,6 @@ export function initAlbums(client: SupabaseClient) {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = URL.createObjectURL(pendingCover);
     coverImg.src = previewUrl;
-    coverImg.hidden = false;
   });
 
   $<HTMLButtonElement>("[data-add]").addEventListener("click", () => openDrawer(null));
