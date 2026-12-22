@@ -230,3 +230,30 @@ begin
   return case when tg_op = 'DELETE' then old else new end;
 end;
 $$;
+
+-- 12. Admins manage the album links ------------------------------------------
+-- Admins add, change and remove the Google Photos links from the admin page. Links must be https.
+
+alter table public.albums drop constraint if exists albums_url_https;
+alter table public.albums add constraint albums_url_https check (url ~* '^https://');
+
+drop policy if exists "Admins add album links" on public.albums;
+create policy "Admins add album links"
+  on public.albums for insert
+  to authenticated
+  with check (public.is_admin());
+
+drop policy if exists "Admins change album links" on public.albums;
+create policy "Admins change album links"
+  on public.albums for update
+  to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+drop policy if exists "Admins remove album links" on public.albums;
+create policy "Admins remove album links"
+  on public.albums for delete
+  to authenticated
+  using (public.is_admin());
+
+grant insert, update, delete on public.albums to authenticated;
