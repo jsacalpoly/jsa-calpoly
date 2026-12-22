@@ -422,6 +422,13 @@ const changelogHref = "https://github.com/jsacalpoly/jsa-calpoly/commits/main";
       display: contents;
     }
 
+    :global(html.responsive) .site-footer__nav.has-admin .site-footer__account {
+      display: flex;
+      flex-basis: 100%;
+      justify-content: center;
+      gap: 22px;
+    }
+
     /* The Figma phone footer shows only the social buttons, so the invite line and email are left out. */
     :global(html.responsive) .site-footer__prompt,
     :global(html.responsive) .site-footer__email {

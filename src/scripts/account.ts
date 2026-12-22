@@ -33,6 +33,8 @@ const run = async () => {
   const { data: profile } = await supabase.from("profiles").select("status").eq("id", session.user.id).maybeSingle();
   if (signOut) signOut.hidden = false;
   if (admin) admin.hidden = profile?.status !== "admin";
+  // On phones, admins get Admin and Sign out together on a row of their own.
+  if (profile?.status === "admin") document.querySelector(".site-footer__nav")?.classList.add("has-admin");
 };
 
 void run();
