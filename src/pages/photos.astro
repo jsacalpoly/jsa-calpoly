@@ -1,19 +1,20 @@
 ---
 import { Image } from "astro:assets";
-import { getCollection, render } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Polaroid from "../components/Polaroid.astro";
+import AlbumBody from "../components/AlbumBody.astro";
+import { albumBody, getAlbums } from "../lib/albums";
 
 import bannerBlossoms from "../assets/photos/banner-blossoms.png";
 import ornament from "../assets/eras/ornament-flower.png";
 import blossom from "../assets/eras/blossom.png";
 
 // Newest first. The date field is the only thing that decides the order, so a new album needs no renumbering.
-const events = (await getCollection("events")).sort(
+const events = (await getAlbums()).sort(
   (a, b) => b.data.date.getTime() - a.data.date.getTime() || a.data.title.localeCompare(b.data.title),
 );
 const [latest] = events;
-const { Content: LatestBody } = await render(latest);
+const { Content: LatestContent, text: latestText } = await albumBody(latest);
 
 // Albums marked `featured: true` get their own section above the rest. Keep it to a handful so it stays a highlight.
 const MAX_FEATURED = 5;
@@ -40,10 +41,11 @@ const featuredTilts = [-1.6, 1.2, -1.2, 1.6, -0.8];
 const featuredHeights = [220, 250, 236, 230, 244];
 const featuredPolaroids = await Promise.all(
   featuredEvents.map(async (event, i) => {
-    const { Content } = await render(event);
+    const { Content, text } = await albumBody(event);
     return {
       event,
       Content,
+      text,
       photoHeight: featuredHeights[i % featuredHeights.length],
       tilt: featuredTilts[i % featuredTilts.length],
       tape: i > 0,
@@ -54,10 +56,11 @@ const featuredPolaroids = await Promise.all(
 const polaroids = await Promise.all(
   events.map(async (event) => {
     const h = hash(event.id);
-    const { Content } = await render(event);
+    const { Content, text } = await albumBody(event);
     return {
       event,
       Content,
+      text,
       photoHeight: heights[h % heights.length],
       tilt: tilts[(h >> 3) % tilts.length],
       tape: (h >> 6) % 3 === 0,
@@ -126,11 +129,12 @@ const galleryBlossoms = [
         </div>
 
         <div class="featured__row">
-          {featuredPolaroids.map(({ event, Content, photoHeight, tilt, tape }, i) => (
+          {featuredPolaroids.map(({ event, Content, text, photoHeight, tilt, tape }, i) => (
             <Polaroid
               title={event.data.title}
               dateLabel={dateLabel(event)}
               cover={event.data.cover}
+              coverUrl={event.data.coverUrl}
               album={event.data.album}
               albumSlug={event.id}
               tilt={tilt}
@@ -138,7 +142,7 @@ const galleryBlossoms = [
               tape={tape}
               delay={i * 80}
             >
-              <Content />
+              <AlbumBody Content={Content} text={text} />
             </Polaroid>
           ))}
         </div>
@@ -157,13 +161,17 @@ const galleryBlossoms = [
             <div class="latest">
               <span class="latest__tape"></span>
               <div class="latest__photo">
-                <Image
-                  src={latest.data.cover}
-                  alt={`Photos from ${latest.data.title}`}
-                  width={1016}
-                  height={680}
-                  quality={85}
-                />
+                {latest.data.coverUrl || !latest.data.cover ? (
+                  <img src={latest.data.coverUrl} alt={`Photos from ${latest.data.title}`} />
+                ) : (
+                  <Image
+                    src={latest.data.cover}
+                    alt={`Photos from ${latest.data.title}`}
+                    width={1016}
+                    height={680}
+                    quality={85}
+                  />
+                )}
               </div>
               <p class="latest__caption">
                 {latest.data.title}
@@ -177,7 +185,7 @@ const galleryBlossoms = [
                 {dateLabel(latest) && <span>{dateLabel(latest)}</span>}
               </h2>
               <div class="top__album-text">
-                <LatestBody />
+                <AlbumBody Content={LatestContent} text={latestText} />
               </div>
               <p class="note">Please add any photos you took!!</p>
               {(latest.data.album || latest.id) && (
@@ -259,11 +267,12 @@ const galleryBlossoms = [
               <div class="polaroids">
                 {columns.map((column, col) => (
                   <div class="polaroids__column">
-                    {column.map(({ event, Content, photoHeight, tilt, tape }) => (
+                    {column.map(({ event, Content, text, photoHeight, tilt, tape }) => (
                       <Polaroid
                         title={event.data.title}
                         dateLabel={dateLabel(event)}
                         cover={event.data.cover}
+                        coverUrl={event.data.coverUrl}
                         album={event.data.album}
                         albumSlug={event.id}
                         tilt={tilt}
@@ -271,7 +280,7 @@ const galleryBlossoms = [
                         tape={tape}
                         delay={col * 80}
                       >
-                        <Content />
+                        <AlbumBody Content={Content} text={text} />
                       </Polaroid>
                     ))}
                   </div>
@@ -284,11 +293,12 @@ const galleryBlossoms = [
                   <div class="polaroids-m__column">
                     {column
                       .filter(({ i }) => i < PHONE_SHOWN)
-                      .map(({ item: { event, Content, photoHeight, tilt, tape } }) => (
+                      .map(({ item: { event, Content, text, photoHeight, tilt, tape } }) => (
                         <Polaroid
                           title={event.data.title}
                           dateLabel={dateLabel(event)}
                           cover={event.data.cover}
+                          coverUrl={event.data.coverUrl}
                           album={event.data.album}
                           albumSlug={event.id}
                           tilt={tilt}
@@ -296,17 +306,18 @@ const galleryBlossoms = [
                           tape={tape}
                           delay={col * 80}
                         >
-                          <Content />
+                          <AlbumBody Content={Content} text={text} />
                         </Polaroid>
                       ))}
                     <div class="polaroids-m__more" hidden>
                       {column
                         .filter(({ i }) => i >= PHONE_SHOWN)
-                        .map(({ item: { event, Content, photoHeight, tilt, tape } }) => (
+                        .map(({ item: { event, Content, text, photoHeight, tilt, tape } }) => (
                           <Polaroid
                             title={event.data.title}
                             dateLabel={dateLabel(event)}
                             cover={event.data.cover}
+                            coverUrl={event.data.coverUrl}
                             album={event.data.album}
                             albumSlug={event.id}
                             tilt={tilt}
@@ -314,7 +325,7 @@ const galleryBlossoms = [
                             tape={tape}
                             delay={col * 80}
                           >
-                            <Content />
+                            <AlbumBody Content={Content} text={text} />
                           </Polaroid>
                         ))}
                     </div>
