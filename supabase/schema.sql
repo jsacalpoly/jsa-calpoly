@@ -115,3 +115,118 @@ create policy "Approved members read album links"
 grant select on public.albums to authenticated;
 grant select on public.profiles to authenticated;
 grant update (status) on public.profiles to authenticated;
+
+-- 7. Asking for access again -------------------------------------------------
+-- Creates your own profile (as pending) if it is missing. This covers people who signed in before these tables
+-- existed, and people whose request an admin removed with "Deny".
+
+create or replace function public.ensure_profile()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.profiles (id, email, full_name)
+  select u.id, u.email, coalesce(u.raw_user_meta_data ->> 'full_name', u.raw_user_meta_data ->> 'name')
+  from auth.users u
+  where u.id = (select auth.uid())
+  on conflict (id) do nothing;
+end;
+$$;
+
+revoke execute on function public.ensure_profile() from public, anon;
+grant execute on function public.ensure_profile() to authenticated;
+
+-- 8. Admins can remove a request ---------------------------------------------
+
+drop policy if exists "Admins delete profiles" on public.profiles;
+create policy "Admins delete profiles"
+  on public.profiles for delete
+  to authenticated
+  using (public.is_admin());
+
+grant delete on public.profiles to authenticated;
+
+-- 9. There must always be at least one admin ---------------------------------
+
+create or replace function public.keep_one_admin()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.status = 'admin' and (tg_op = 'DELETE' or new.status <> 'admin') then
+    if not exists (select 1 from public.profiles where status = 'admin' and id <> old.id) then
+      raise exception 'There must always be at least one admin.';
+    end if;
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$$;
+
+drop trigger if exists keep_one_admin on public.profiles;
+create trigger keep_one_admin
+  before update or delete on public.profiles
+  for each row execute function public.keep_one_admin();
+
+-- 10. First and last name, entered by the person after their first Google sign-in --------------------------------
+-- Done through a function (not a direct update) so nobody can use it to touch their own status.
+
+alter table public.profiles add column if not exists first_name text;
+alter table public.profiles add column if not exists last_name text;
+
+create or replace function public.set_my_name(first text, last text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  f text := btrim(coalesce(first, ''));
+  l text := btrim(coalesce(last, ''));
+begin
+  if f = '' or l = '' or length(f) > 60 or length(l) > 60 then
+    raise exception 'Enter a first and last name.';
+  end if;
+  update public.profiles
+  set first_name = f, last_name = l, full_name = f || ' ' || l
+  where id = (select auth.uid());
+end;
+$$;
+
+revoke execute on function public.set_my_name(text, text) from public, anon;
+grant execute on function public.set_my_name(text, text) to authenticated;
+
+-- 11. Admins who can never be demoted or removed -----------------------------
+-- Set by hand in the SQL Editor (the site cannot change it), e.g.:
+--   update public.profiles set locked_admin = true where email = 'you@gmail.com';
+-- To unlock someone, set it back to false in the SQL Editor, then demote them.
+
+alter table public.profiles add column if not exists locked_admin boolean not null default false;
+
+create or replace function public.keep_one_admin()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.locked_admin then
+    -- The lock itself can only be changed from the SQL Editor (not from the API), never through the site.
+    if tg_op = 'UPDATE' and new.locked_admin is distinct from old.locked_admin and session_user in ('postgres', 'supabase_admin') then
+      return new;
+    end if;
+    if tg_op = 'DELETE' or new.status <> 'admin' or new.locked_admin is distinct from old.locked_admin then
+      raise exception 'This admin is locked and cannot be demoted or removed.';
+    end if;
+  end if;
+  if old.status = 'admin' and (tg_op = 'DELETE' or new.status <> 'admin') then
+    if not exists (select 1 from public.profiles where status = 'admin' and id <> old.id) then
+      raise exception 'There must always be at least one admin.';
+    end if;
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$$;

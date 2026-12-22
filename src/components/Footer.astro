@@ -69,6 +69,19 @@ const changelogHref = "https://github.com/jsacalpoly/jsa-calpoly/commits/main";
       {navLinks.map((link) => (
         <a href={link.href}>{link.name}</a>
       ))}
+      <!-- Account links: "Sign in" opens the sign-in card on the Photos page. The script in this file swaps them once
+           it knows who is looking (see src/scripts/account.ts). -->
+      <div class="site-footer__account">
+        <a href="/photos#sign-in" data-account-signin>
+          Sign in
+        </a>
+        <a href="/admin" data-account-admin hidden>
+          Admin
+        </a>
+        <button type="button" data-account-signout hidden>
+          Sign out
+        </button>
+      </div>
     </nav>
 
     <div class="site-footer__contact">
@@ -178,7 +191,8 @@ const changelogHref = "https://github.com/jsacalpoly/jsa-calpoly/commits/main";
     justify-content: start;
   }
 
-  .site-footer__nav a {
+  .site-footer__nav a,
+  .site-footer__nav button {
     font-size: 18px;
     font-weight: var(--weight-light);
     line-height: 24px;
@@ -186,9 +200,35 @@ const changelogHref = "https://github.com/jsacalpoly/jsa-calpoly/commits/main";
     transition: color 0.15s;
   }
 
+  /* "Sign out" is a button, so it is made to look like the links around it. */
+  .site-footer__nav button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
   .site-footer__nav a:hover,
+  .site-footer__nav button:hover,
   .site-footer__email:hover {
     color: var(--color-ink);
+  }
+
+  /* The account links sit under Calendar, in the free slot of the second column. */
+  .site-footer__account {
+    grid-column: 2;
+    grid-row: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+  }
+
+  .site-footer__account [hidden] {
+    display: none;
   }
 
   .site-footer__contact {
@@ -370,10 +410,23 @@ const changelogHref = "https://github.com/jsacalpoly/jsa-calpoly/commits/main";
       max-width: 240px;
     }
 
-    :global(html.responsive) .site-footer__nav a {
+    :global(html.responsive) .site-footer__nav a,
+    :global(html.responsive) .site-footer__nav button {
       color: #737373;
       font-size: 15px;
       line-height: 23px;
+    }
+
+    /* On phones the account links join the other links in the row. */
+    :global(html.responsive) .site-footer__account {
+      display: contents;
+    }
+
+    :global(html.responsive) .site-footer__nav.has-admin .site-footer__account {
+      display: flex;
+      flex-basis: 100%;
+      justify-content: center;
+      gap: 22px;
     }
 
     /* The Figma phone footer shows only the social buttons, so the invite line and email are left out. */
@@ -488,4 +541,8 @@ const changelogHref = "https://github.com/jsacalpoly/jsa-calpoly/commits/main";
     observer.observe(scrambleEl);
     scrambleEl.closest("a")?.addEventListener("mouseenter", () => scramble(scrambleEl));
   }
+</script>
+
+<script>
+  import "../scripts/account";
 </script>

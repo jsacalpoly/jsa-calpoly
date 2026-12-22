@@ -1,0 +1,628 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<!-- Only admins stay on this page. Everyone else is sent to the home page by src/scripts/admin.ts, and the lists are
+     only readable by admins in the database, so a visitor who got here would see nothing either way. -->
+<BaseLayout
+  title="Admin | Cal Poly JSA"
+  description="Manage who can open the Cal Poly JSA photo albums."
+  noindex
+  responsive
+>
+  <div class="admin" data-admin data-state="loading">
+    <section class="banner">
+      <div class="banner__stage">
+        <h1 class="banner__title">Admin</h1>
+        <p class="banner__subtitle">Manage who can open the photo albums</p>
+        <span class="banner__rule"></span>
+        <p class="banner__who">
+          Signed in as <span data-admin-email></span> ·{" "}
+          <button class="linklike" type="button" data-admin-signout>
+            Sign out
+          </button>
+        </p>
+      </div>
+    </section>
+
+    <div class="admin__main">
+      <div class="admin__stage">
+        <nav class="tabs" aria-label="People">
+          <button class="tab" type="button" data-tab="pending">
+            Pending<span class="tab__extra"> requests</span>{" "}
+            <span class="tab__count" data-count="pending">
+              0
+            </span>
+          </button>
+          <button class="tab" type="button" data-tab="approved">
+            Members{" "}
+            <span class="tab__count" data-count="approved">
+              0
+            </span>
+          </button>
+          <button class="tab" type="button" data-tab="admin">
+            Admins{" "}
+            <span class="tab__count" data-count="admin">
+              0
+            </span>
+          </button>
+        </nav>
+
+        <section class="panel" aria-live="polite">
+          <header class="panel__head">
+            <div>
+              <h2 class="panel__title" data-panel-title></h2>
+              <p class="panel__desc" data-panel-desc></p>
+            </div>
+            <label class="search">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"></circle>
+                <path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+              </svg>
+              <span class="sr-only">Search by name or email</span>
+              <input type="search" placeholder="Search by name or email" autocomplete="off" data-search />
+            </label>
+          </header>
+
+          <div class="columns" aria-hidden="true">
+            <span class="columns__person">PERSON</span>
+            <span class="columns__date" data-date-heading></span>
+            <span class="columns__actions"></span>
+          </div>
+
+          <ul class="rows" data-rows></ul>
+          <p class="empty" data-empty hidden></p>
+
+          <footer class="panel__foot">
+            <span data-foot-count></span>
+            <button class="btn btn--primary" type="button" data-approve-all hidden>
+              Approve all
+            </button>
+          </footer>
+        </section>
+
+        <p class="note">Approving lets someone open every album. You can change this later in Members.</p>
+        <p class="error" role="alert" data-error hidden></p>
+      </div>
+    </div>
+
+    <!-- Copied by the script for every person in the list -->
+    <template data-row-template>
+      <li class="row">
+        <div class="row__person">
+          <p class="row__name" data-name></p>
+          <p class="row__email" data-email></p>
+        </div>
+        <p class="row__date">
+          <span class="row__prefix" data-date-prefix></span> <span data-date></span>
+        </p>
+        <div class="row__actions" data-actions></div>
+      </li>
+    </template>
+    <template data-button-template>
+      <button class="btn" type="button"></button>
+    </template>
+  </div>
+</BaseLayout>
+
+<script>
+  import "../scripts/admin";
+</script>
+
+<style>
+  .admin[data-state="loading"] {
+    visibility: hidden;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* ---------- Banner ---------- */
+  .banner {
+    background: var(--color-cream-photos);
+  }
+
+  .banner__stage {
+    position: relative;
+    width: var(--page-width);
+    height: 164px;
+    margin-inline: auto;
+  }
+
+  .banner__title {
+    position: absolute;
+    left: 170px;
+    top: 24px;
+    color: var(--color-ink);
+    font-family: var(--font-title);
+    font-size: 54px;
+    font-weight: var(--weight-regular);
+    line-height: 64.8px;
+  }
+
+  .banner__subtitle {
+    position: absolute;
+    left: 175px;
+    top: 98px;
+    font-size: 15px;
+    font-weight: var(--weight-extralight);
+    line-height: 21px;
+    white-space: nowrap;
+  }
+
+  .banner__rule {
+    position: absolute;
+    left: 175px;
+    top: 134px;
+    width: 139px;
+    height: 1px;
+    background: var(--color-line);
+  }
+
+  .banner__who {
+    position: absolute;
+    right: 170px;
+    top: 70px;
+    color: var(--color-text-soft);
+    font-size: 15px;
+    font-weight: var(--weight-light);
+    line-height: 24px;
+  }
+
+  .linklike {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+
+  .linklike:hover,
+  .linklike:focus-visible {
+    color: var(--color-ink);
+  }
+
+  /* ---------- Page ---------- */
+  .admin__main {
+    padding: 48px 0 100px;
+    background: var(--color-gray-bg);
+  }
+
+  .admin__stage {
+    width: 1100px;
+    margin-inline: auto;
+  }
+
+  /* ---------- Tabs ---------- */
+  .tabs {
+    display: flex;
+    gap: 40px;
+    border-bottom: 1px solid var(--color-divider);
+  }
+
+  .tab {
+    margin-bottom: -1px;
+    padding: 10px 0 14px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--color-muted);
+    font: inherit;
+    font-size: 16px;
+    font-weight: var(--weight-regular);
+    cursor: pointer;
+  }
+
+  .tab__count {
+    margin-left: 6px;
+    font-weight: var(--weight-light);
+  }
+
+  .tab:hover {
+    color: var(--color-ink);
+  }
+
+  .tab[aria-current="true"] {
+    border-bottom-color: var(--color-maroon);
+    color: var(--color-ink);
+    font-weight: var(--weight-medium);
+  }
+
+  /* ---------- Panel ---------- */
+  .panel {
+    margin-top: 28px;
+    overflow: hidden;
+    border: 1px solid var(--color-divider);
+    border-radius: 4px;
+    background: var(--color-white);
+  }
+
+  .panel__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 26px 28px 22px;
+  }
+
+  .panel__title {
+    color: var(--color-ink);
+    font-size: 20px;
+    font-weight: var(--weight-medium);
+    line-height: 30px;
+  }
+
+  .panel__desc {
+    margin-top: 4px;
+    color: var(--color-muted);
+    font-size: 15px;
+    font-weight: var(--weight-light);
+  }
+
+  .search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 320px;
+    height: 44px;
+    padding: 0 18px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    color: var(--color-muted);
+  }
+
+  .search:focus-within {
+    border-color: var(--color-ink);
+  }
+
+  .search input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: none;
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 15px;
+    font-weight: var(--weight-light);
+    outline: none;
+  }
+
+  .search input::placeholder {
+    color: var(--color-muted);
+  }
+
+  .columns {
+    display: flex;
+    gap: 16px;
+    padding: 10px 28px;
+    border-top: 1px solid var(--color-divider);
+    border-bottom: 1px solid var(--color-divider);
+    background: var(--color-off-white);
+    color: var(--color-muted);
+    font-size: 12px;
+    font-weight: var(--weight-medium);
+    letter-spacing: 0.08em;
+  }
+
+  .columns__person {
+    flex: 1;
+  }
+
+  .columns__date {
+    width: 160px;
+  }
+
+  .columns__actions {
+    width: 200px;
+  }
+
+  .rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 28px;
+    border-bottom: 1px solid var(--color-divider);
+  }
+
+  .row__person {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .row__name {
+    color: var(--color-ink);
+    font-size: 16px;
+    font-weight: var(--weight-medium);
+    line-height: 24px;
+  }
+
+  .row__email {
+    overflow: hidden;
+    color: var(--color-muted);
+    font-size: 14px;
+    font-weight: var(--weight-light);
+    text-overflow: ellipsis;
+  }
+
+  .row__date {
+    width: 160px;
+    color: var(--color-muted);
+    font-size: 14px;
+    font-weight: var(--weight-light);
+  }
+
+  .row__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    width: 200px;
+  }
+
+  .empty {
+    padding: 40px 28px;
+    border-bottom: 1px solid var(--color-divider);
+    color: var(--color-muted);
+    font-size: 15px;
+    font-weight: var(--weight-light);
+    text-align: center;
+  }
+
+  .panel__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 66px;
+    padding: 16px 28px;
+    background: var(--color-off-white);
+    color: var(--color-muted);
+    font-size: 14px;
+    font-weight: var(--weight-light);
+  }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    padding: 8px 16px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: var(--color-white);
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: var(--weight-medium);
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s;
+  }
+
+  .btn:hover:not(:disabled),
+  .btn:focus-visible {
+    border-color: var(--color-ink);
+  }
+
+  .btn--primary {
+    border-color: var(--color-green);
+    background: var(--color-green);
+    color: var(--color-white);
+  }
+
+  .btn--primary:hover:not(:disabled),
+  .btn--primary:focus-visible {
+    border-color: #346344;
+    background: #346344;
+  }
+
+  .btn--danger {
+    color: var(--color-maroon);
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .note {
+    margin-top: 28px;
+    color: var(--color-muted);
+    font-size: 14px;
+    font-weight: var(--weight-light);
+    text-align: center;
+  }
+
+  .error {
+    margin-top: 14px;
+    color: var(--color-red);
+    font-size: 14px;
+    text-align: center;
+  }
+
+  /* ---------- Phone, from the mobile Figma frame ---------- */
+  @media (max-width: 768px) {
+    .banner__stage {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      width: auto;
+      height: auto;
+      padding: 22px 16px 18px;
+    }
+
+    /* The desktop banner is placed by hand; on phones the pieces simply stack. */
+    .banner__title,
+    .banner__subtitle,
+    .banner__rule,
+    .banner__who {
+      position: static;
+    }
+
+    .banner__title {
+      font-size: 34px;
+      line-height: 41px;
+    }
+
+    .banner__subtitle {
+      font-size: 13px;
+      white-space: normal;
+    }
+
+    .banner__rule {
+      width: 96px;
+    }
+
+    .banner__who {
+      font-size: 12px;
+      line-height: 18px;
+    }
+
+    .admin__main {
+      padding: 16px 0 32px;
+      background: var(--color-white);
+    }
+
+    .admin__stage {
+      width: auto;
+      padding-inline: 16px;
+    }
+
+    .tabs {
+      gap: 24px;
+    }
+
+    .tab {
+      font-size: 14px;
+    }
+
+    .tab__extra {
+      display: none;
+    }
+
+    .panel {
+      margin-top: 16px;
+    }
+
+    .panel__head {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      padding: 16px 14px 12px;
+    }
+
+    .panel__title {
+      font-size: 16px;
+      line-height: 24px;
+    }
+
+    .panel__desc {
+      font-size: 13px;
+    }
+
+    .search {
+      width: auto;
+      height: 40px;
+      padding: 0 12px;
+    }
+
+    .columns {
+      display: none;
+    }
+
+    /* Each person: name and date on one line, the email under it, then full-width buttons. */
+    .row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 1px 8px;
+      align-items: baseline;
+      padding: 12px 14px;
+    }
+
+    .row__person {
+      display: contents;
+    }
+
+    .row__name {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .row__email {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+
+    .row__date {
+      grid-column: 2;
+      grid-row: 1;
+      width: auto;
+      font-size: 12px;
+    }
+
+    .row__prefix {
+      display: none;
+    }
+
+    /* A locked admin says so where the date would be. */
+    .row[data-locked] .row__date > * {
+      display: none;
+    }
+
+    .row[data-locked] .row__date::after {
+      content: "Locked";
+    }
+
+    .row__name {
+      font-size: 15px;
+      line-height: 22px;
+    }
+
+    .row__email {
+      font-size: 13px;
+    }
+
+    .row__actions {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      width: auto;
+      margin-top: 8px;
+    }
+
+    .btn {
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+
+    .row__actions .btn {
+      flex: 1;
+    }
+
+    .panel__foot {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      min-height: 0;
+      padding: 12px 14px;
+      font-size: 13px;
+    }
+
+    .note {
+      margin-top: 16px;
+      font-size: 12px;
+    }
+  }
+</style>
