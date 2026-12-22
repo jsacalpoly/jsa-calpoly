@@ -458,10 +458,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       display: flex;
       flex-direction: column;
       align-items: flex-start;
-      gap: 12px;
+      gap: 8px;
       width: auto;
       height: auto;
-      padding: 28px 16px 24px;
+      padding: 22px 16px 18px;
     }
 
     /* The desktop banner is placed by hand; on phones the pieces simply stack. */
@@ -473,12 +473,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     }
 
     .banner__title {
-      font-size: 40px;
-      line-height: 48px;
+      font-size: 34px;
+      line-height: 41px;
     }
 
     .banner__subtitle {
-      font-size: 14px;
+      font-size: 13px;
       white-space: normal;
     }
 
@@ -487,12 +487,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     }
 
     .banner__who {
-      font-size: 13px;
-      line-height: 20px;
+      font-size: 12px;
+      line-height: 18px;
     }
 
     .admin__main {
-      padding: 20px 0 40px;
+      padding: 16px 0 32px;
       background: var(--color-white);
     }
 
@@ -506,7 +506,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     }
 
     .tab {
-      font-size: 15px;
+      font-size: 14px;
     }
 
     .tab__extra {
@@ -514,28 +514,29 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     }
 
     .panel {
-      margin-top: 20px;
+      margin-top: 16px;
     }
 
     .panel__head {
       flex-direction: column;
       align-items: stretch;
-      gap: 12px;
-      padding: 20px 16px 16px;
+      gap: 10px;
+      padding: 16px 14px 12px;
     }
 
     .panel__title {
-      font-size: 18px;
-      line-height: 27px;
+      font-size: 16px;
+      line-height: 24px;
     }
 
     .panel__desc {
-      font-size: 14px;
+      font-size: 13px;
     }
 
     .search {
       width: auto;
-      padding: 0 14px;
+      height: 40px;
+      padding: 0 12px;
     }
 
     .columns {
@@ -546,9 +547,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     .row {
       display: grid;
       grid-template-columns: 1fr auto;
-      gap: 2px 8px;
+      gap: 1px 8px;
       align-items: baseline;
-      padding: 16px;
+      padding: 12px 14px;
     }
 
     .row__person {
@@ -569,7 +570,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       grid-column: 2;
       grid-row: 1;
       width: auto;
-      font-size: 13px;
+      font-size: 12px;
     }
 
     .row__prefix {
@@ -585,11 +586,25 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       content: "Locked";
     }
 
+    .row__name {
+      font-size: 15px;
+      line-height: 22px;
+    }
+
+    .row__email {
+      font-size: 13px;
+    }
+
     .row__actions {
       grid-column: 1 / -1;
       grid-row: 3;
       width: auto;
-      margin-top: 10px;
+      margin-top: 8px;
+    }
+
+    .btn {
+      padding: 6px 12px;
+      font-size: 12px;
     }
 
     .row__actions .btn {
@@ -599,13 +614,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     .panel__foot {
       flex-direction: column;
       align-items: stretch;
-      gap: 12px;
-      padding: 16px;
+      gap: 10px;
+      min-height: 0;
+      padding: 12px 14px;
+      font-size: 13px;
     }
 
     .note {
-      margin-top: 20px;
-      font-size: 13px;
+      margin-top: 16px;
+      font-size: 12px;
     }
   }
 </style>
