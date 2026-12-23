@@ -1,0 +1,11 @@
+---
+// The text on the back of an album's polaroid: the description edited on the admin page, or the album file's own text.
+interface Props {
+  Content?: (props: Record<string, unknown>) => unknown;
+  text?: string;
+}
+
+const { Content, text } = Astro.props;
+---
+
+{Content ? <Content /> : text ? <p>{text}</p> : null}

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase } from "../lib/supabase";
+import { initAlbums } from "./admin-albums";
 
 // The admin page: who is waiting, who is a member, who is an admin, and buttons to change that.
 // Admins only. Anyone else is sent to the home page. The database enforces the same rule (see supabase/schema.sql).
@@ -235,6 +236,22 @@ const start = async (client: SupabaseClient) => {
   );
   searchEl.addEventListener("input", render);
   approveAll.addEventListener("click", () => void approveEveryone());
+
+  // People / Editing. The choice is kept in the address (#editing) so a refresh stays where you were.
+  const showGroup = (group: string) => {
+    document.querySelectorAll<HTMLElement>("[data-group-panel]").forEach((panel) => {
+      panel.hidden = panel.dataset.groupPanel !== group;
+    });
+    document.querySelectorAll<HTMLElement>("[data-group]").forEach((button) => {
+      button.setAttribute("aria-current", String(button.dataset.group === group));
+    });
+    history.replaceState(null, "", group === "editing" ? "#editing" : location.pathname);
+  };
+  document
+    .querySelectorAll<HTMLElement>("[data-group]")
+    .forEach((button) => button.addEventListener("click", () => showGroup(button.dataset.group!)));
+  initAlbums(client);
+  if (location.hash === "#editing") showGroup("editing");
 
   render();
   root.dataset.state = "ready";

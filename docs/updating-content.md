@@ -30,7 +30,15 @@ cover: ../../assets/events/pismo-2026.jpg
 this weekend jsa took a trip down to pismo beach!!
 ```
 
-**Where the Google Photos link goes.** Only members who have signed in and been approved can open an album, so the link does not go in the file (the repo is public). Add it to the `albums` table in Supabase instead: **Table Editor → albums → Insert row**, with `slug` set to the file name without `.md` (here `pismo-2026`) and `url` set to the Google Photos link. The "Open album" button appears for signed-in members once the row exists.
+**Editing albums without code.** Sign in as an admin and open **Admin → Editing → Albums**. There you can add an album (with a cover photo), change its title, date, description, cover, Google Photos link or featured spot, or remove it. Links are private and save right away. The rest is stored in Supabase and shows on the Photos page about a minute after you save, because the admin page rebuilds the site for you (one-time setup below). Albums written as files in `src/content/events` still work; an edit made on the admin page sits on top of the file, and removing one only hides it.
+
+**Publishing album edits (one-time setup).** The Photos page is built from the album edits, so saving one has to rebuild the site. The admin page does that through a small Supabase function, `supabase/functions/publish-site`, which asks Cloudflare to build. It only works for signed-in admins.
+
+1. Cloudflare: Workers & Pages → the site → **Settings → Builds → Deploy hooks** → create a hook for the `main` branch and copy its URL. Treat it like a password.
+2. Supabase: **Edge Functions → Deploy a new function** (via the editor), name it `publish-site`, paste in `supabase/functions/publish-site/index.ts`, deploy.
+3. Supabase: **Edge Functions → Secrets**, add `DEPLOY_HOOK_URL` with the URL from step 1.
+
+Until this is set up, album edits still save, and show on the Photos page after the next normal publish.
 
 **Featured albums.** An album marked `featured: true` is shown in the open "Featured albums" row, so anyone can open it. Keep its public link in the file, and keep the row to 3-5 albums:
 

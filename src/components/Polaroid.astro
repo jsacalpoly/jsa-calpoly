@@ -6,7 +6,9 @@ interface Props {
   title: string;
   /** Short date written after the title, e.g. "11.7.26". Leave out when the date is not known. */
   dateLabel?: string;
-  cover: ImageMetadata;
+  cover?: ImageMetadata;
+  /** Cover uploaded from the admin page, used instead of `cover` when set. */
+  coverUrl?: string;
   /** Google Photos album. The button on the back links to it when set. Only for public (featured) albums. */
   album?: string;
   /** Name of a private album (its event file name). Its link is fetched after sign-in and fills the button on the back. */
@@ -21,7 +23,18 @@ interface Props {
   delay?: number;
 }
 
-const { title, dateLabel, cover, album, albumSlug, tilt = 0, photoHeight = 240, tape = false, delay = 0 } = Astro.props;
+const {
+  title,
+  dateLabel,
+  cover,
+  coverUrl,
+  album,
+  albumSlug,
+  tilt = 0,
+  photoHeight = 240,
+  tape = false,
+  delay = 0,
+} = Astro.props;
 // Width over height of the photo (262px is the photo width at full size), so phones can keep its shape at any size.
 const photoRatio = 262 / photoHeight;
 ---
@@ -36,7 +49,11 @@ const photoRatio = 262 / photoHeight;
     <div class="polaroid__face polaroid__front">
       {tape && <span class="polaroid__tape" />}
       <div class="polaroid__photo">
-        <Image src={cover} alt="" width={524} height={photoHeight * 2} quality={80} />
+        {coverUrl || !cover ? (
+          <img src={coverUrl} alt="" loading="lazy" />
+        ) : (
+          <Image src={cover} alt="" width={524} height={photoHeight * 2} quality={80} />
+        )}
       </div>
       <p class="polaroid__caption">
         {title}
