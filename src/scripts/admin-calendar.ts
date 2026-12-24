@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { presetIds, todayInSlo, type CalendarRow, type PresetId } from "../utils/calendar";
+import { presetIds, todayInSlo, usesEndDate, type CalendarRow, type PresetId } from "../utils/calendar";
 
 // The Calendar editor on the admin page. The events are rows in the `calendar_events` table: everyone can read them,
 // only admins can change them (see supabase/schema.sql). The Calendar page asks for the rows every time it opens, so an
@@ -38,7 +38,7 @@ function nextDay(event: CalendarRow, today: string): string | null {
     const day = new Date(utc(start).getTime() + ahead * DAY_MS).toISOString().slice(0, 10);
     return event.end_date && day > event.end_date ? null : day;
   }
-  const last = event.end_date ?? event.date;
+  const last = usesEndDate(event.preset, false) ? (event.end_date ?? event.date) : event.date;
   return last >= today ? (event.date > today ? event.date : today) : null;
 }
 
@@ -69,7 +69,7 @@ export function initCalendar(client: SupabaseClient) {
         : "Repeats weekly";
       return [`Every ${weekday(event.date)}`, until];
     }
-    if (event.end_date && event.end_date !== event.date) {
+    if (usesEndDate(event.preset, false) && event.end_date && event.end_date !== event.date) {
       return [`${short(event.date)} – ${short(event.end_date)}`, note];
     }
     return [short(event.date), note];
@@ -129,6 +129,7 @@ export function initCalendar(client: SupabaseClient) {
   const placeEl = $<HTMLInputElement>("[data-place]", form);
   const repeatEl = $<HTMLButtonElement>("[data-repeat]", form);
   const featuredEl = $<HTMLButtonElement>("[data-featured]", form);
+  const endField = endEl.closest<HTMLElement>(".field")!;
   const lookButtons = [...form.querySelectorAll<HTMLButtonElement>("[data-looks] [data-preset]")];
   const deleteButton = $<HTMLButtonElement>("[data-cal-delete]", form);
   const formError = $("[data-cal-form-error]", form);
@@ -142,11 +143,21 @@ export function initCalendar(client: SupabaseClient) {
 
   const setSwitch = (button: HTMLButtonElement, on: boolean) => button.setAttribute("aria-checked", String(on));
   const isOn = (button: HTMLButtonElement) => button.getAttribute("aria-checked") === "true";
-  [repeatEl, featuredEl].forEach((button) => button.addEventListener("click", () => setSwitch(button, !isOn(button))));
+  // Only a repeating event or a break has an end date; for anything else the field is out of the way.
+  const syncEnd = () => {
+    endField.hidden = !usesEndDate(preset, isOn(repeatEl));
+  };
+  [repeatEl, featuredEl].forEach((button) =>
+    button.addEventListener("click", () => {
+      setSwitch(button, !isOn(button));
+      syncEnd();
+    }),
+  );
 
   const setLook = (id: PresetId) => {
     preset = id;
     lookButtons.forEach((button) => button.setAttribute("aria-checked", String(button.dataset.preset === id)));
+    syncEnd();
   };
   lookButtons.forEach((button) => button.addEventListener("click", () => setLook(button.dataset.preset as PresetId)));
 
@@ -181,6 +192,7 @@ export function initCalendar(client: SupabaseClient) {
     setSwitch(repeatEl, event?.repeat_weekly ?? false);
     setSwitch(featuredEl, event?.featured ?? false);
     setLook(event?.preset ?? "other");
+    syncEnd();
     deleteButton.hidden = !event;
     showFormError("");
     backdrop.hidden = false;
@@ -209,6 +221,7 @@ export function initCalendar(client: SupabaseClient) {
     const title = titleEl.value.trim();
     const featured = isOn(featuredEl);
     const repeat = isOn(repeatEl);
+    const end = usesEndDate(preset, repeat) ? endEl.value : "";
     if (!title) return showFormError("Give the event a title.");
     if (!dateEl.value && (!featured || repeat)) {
       return showFormError(
@@ -217,16 +230,16 @@ export function initCalendar(client: SupabaseClient) {
           : "Pick a date, or feature it while the date is still to be decided.",
       );
     }
-    if (endEl.value && dateEl.value && endEl.value < dateEl.value) {
+    if (end && dateEl.value && end < dateEl.value) {
       return showFormError("The end can’t be before the start.");
     }
-    if (endEl.value && !dateEl.value) return showFormError("Add a start date, or clear the end date.");
+    if (end && !dateEl.value) return showFormError("Add a start date, or clear the end date.");
 
     const row = {
       title,
       preset,
       date: dateEl.value || null,
-      end_date: endEl.value || null,
+      end_date: end || null,
       time: timeEl.value.trim() || null,
       place: placeEl.value.trim() || null,
       repeat_weekly: repeat,

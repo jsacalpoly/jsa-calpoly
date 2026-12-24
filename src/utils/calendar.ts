@@ -65,6 +65,10 @@ export interface CalendarRow {
 
 const asDay = (day: string | null) => (day ? new Date(`${day}T00:00:00Z`) : undefined);
 
+/** Only a repeating event (its last week) or a break (it runs over several days) has an end date. For any other event the
+ *  date is the whole event, so a stray end date can never spread it over days it is not on. */
+export const usesEndDate = (preset: PresetId, repeatWeekly: boolean) => repeatWeekly || preset === "break";
+
 /** A table row as the page needs it. */
 export function entryFromRow(row: CalendarRow): CalendarEntry {
   return {
@@ -72,7 +76,7 @@ export function entryFromRow(row: CalendarRow): CalendarEntry {
     title: row.title,
     preset: presetIds.includes(row.preset) ? row.preset : "other",
     date: asDay(row.date),
-    endDate: row.repeat_weekly ? undefined : asDay(row.end_date),
+    endDate: !row.repeat_weekly && usesEndDate(row.preset, false) ? asDay(row.end_date) : undefined,
     until: row.repeat_weekly ? asDay(row.end_date) : undefined,
     repeat: row.repeat_weekly ? "weekly" : undefined,
     time: row.time ?? undefined,
