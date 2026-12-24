@@ -1,9 +1,9 @@
 ---
 import { Image } from "astro:assets";
-import { getCollection } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import EventCard from "../components/EventCard.astro";
 import TicketCard from "../components/TicketCard.astro";
+import { getCalendarEntries } from "../lib/calendarEvents";
 import {
   buildWeeks,
   comingUp,
@@ -13,16 +13,16 @@ import {
   ticketLook,
   todayInSlo,
   weekdayName,
-  type CalendarEntry,
 } from "../utils/calendar";
 
 import blossom from "../assets/eras/blossom.png";
 import flowerDivider from "../assets/board/flower-divider.png";
 
-const entries: CalendarEntry[] = (await getCollection("calendar")).map((entry) => ({ id: entry.id, ...entry.data }));
+const entries = await getCalendarEntries();
 
 // The week always runs Wednesday to Tuesday. Half a year of weeks is built ahead, and a small script on the page shows the
-// one that matches the visitor's today, so the board stays right between deploys.
+// one that matches the visitor's today. The script also asks Supabase for the latest events and, if an admin changed
+// anything since the build, draws the board again from them (with the <template>s at the bottom of the page).
 const today = todayInSlo();
 const weeks = buildWeeks(entries, today, 26).map((week) => ({ week, layout: layoutWeek(week) }));
 const big = comingUp(entries, today);
@@ -196,35 +196,97 @@ const shifts = [14, -18, 6];
       )}
     </div>
   </section>
+
+  <!-- The events as they were when the site was built. The script compares them with the live ones. -->
+  <script type="application/json" id="calendar-data" set:html={JSON.stringify(entries).replace(/</g, "\\u003c")} />
+  <!-- Pieces the script copies to draw the board again. They match the markup above. -->
+  <template data-tpl="week">
+    <div class="week" hidden>
+      <ol class="days">
+        <svg class="thread" preserveAspectRatio="none" aria-hidden="true">
+          <path></path>
+        </svg>
+      </ol>
+    </div>
+  </template>
+  <template data-tpl="day">
+    <li class="day">
+      <div class="day__pill">
+        <span class="day__badge">TODAY</span>
+        <span class="day__name"></span>
+        <span class="day__number"></span>
+      </div>
+      <div class="day__column">
+        <span class="day__kanji" aria-hidden="true"></span>
+        <div class="day__events"></div>
+      </div>
+    </li>
+  </template>
+  <template data-tpl="slot">
+    <div class="slot">
+      <EventCard preset="other" title="" time="-" place="-" />
+    </div>
+  </template>
+  <template data-tpl="quiet">
+    <p class="day__quiet">nothing planned</p>
+  </template>
+  <template data-tpl="quiet-break">
+    <p class="day__quiet day__quiet--break">no events, break</p>
+  </template>
+  <template data-tpl="span">
+    <li class="break-span">
+      <article class="break-banner">
+        <svg class="break-banner__doodle" viewBox="0 0 24 24" aria-hidden="true">
+          <path></path>
+        </svg>
+        <div class="break-banner__text">
+          <h3></h3>
+          <p></p>
+        </div>
+      </article>
+    </li>
+  </template>
+  <template data-tpl="coming">
+    <section class="coming" aria-labelledby="coming-title">
+      <h2 id="coming-title">Coming up</h2>
+      <ol class="coming__list"></ol>
+    </section>
+  </template>
+  <template data-tpl="ticket">
+    <TicketCard title="" kicker="" month="" day="" details="-" side="right" look="coral" tilt={0} shift={0} />
+  </template>
 </BaseLayout>
 
 <script>
-  import { addDays, todayInSlo } from "../utils/calendar";
+  import { loadCalendarRows } from "../lib/calendarEvents";
+  import {
+    addDays,
+    buildWeeks,
+    comingUp,
+    doodles,
+    entryFromRow,
+    layoutWeek,
+    monthName,
+    tightTime,
+    ticketLook,
+    todayInSlo,
+    weekdayName,
+    type CalendarEntry,
+    type Occurrence,
+  } from "../utils/calendar";
 
-  // Show the week that holds today (Pacific time), and mark today and the days already gone.
-  const today = todayInSlo();
-  const weeks = [...document.querySelectorAll<HTMLElement>("[data-week-start]")];
-  const current =
-    weeks.find((week) => today >= week.dataset.weekStart! && today <= addDays(week.dataset.weekStart!, 6)) ??
-    (today < weeks[0].dataset.weekStart! ? weeks[0] : weeks[weeks.length - 1]);
-
-  current.querySelectorAll<HTMLElement>("[data-date]").forEach((day) => {
-    const date = day.dataset.date!;
-    day.classList.toggle("is-today", date === today);
-    day.classList.toggle("is-past", date < today);
-  });
-
-  // The next week can be previewed. It is marked as tentative so nobody treats it as final.
-  const next = weeks[weeks.indexOf(current) + 1];
   const board = document.querySelector<HTMLElement>(".board")!;
   const range = document.querySelector("[data-range]");
   const toggle = document.querySelector<HTMLElement>(".board__toggle");
   const thumb = document.querySelector<HTMLElement>(".board__thumb");
   const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-view]")];
-
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
-  let showing: HTMLElement | undefined;
 
+  let weeks: HTMLElement[] = [];
+  let current!: HTMLElement;
+  let next: HTMLElement | undefined;
+  let showing: HTMLElement | undefined;
+  let view: "current" | "next" = "current";
   let latest = 0;
 
   // The red oval slides under the chosen button instead of blinking between them.
@@ -242,13 +304,14 @@ const shifts = [14, -18, 6];
 
   // The week you leave eases out (slow in, slow out), then the new one eases in from the side you are heading to.
   // CSS does the animating; this only swaps the weeks in between.
-  function show(view: "current" | "next") {
-    const shown = view === "next" && next ? next : current;
+  function show(which: "current" | "next") {
+    view = which;
+    const shown = which === "next" && next ? next : current;
     const preview = shown !== current;
     const leaving = showing;
     const changed = leaving !== undefined && leaving !== shown;
     const mine = ++latest;
-    buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.view === view)));
+    buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.view === which)));
     moveThumb();
 
     function swap() {
@@ -267,7 +330,7 @@ const shifts = [14, -18, 6];
       if (range) range.textContent = shown.dataset.label ?? "";
     }
 
-    if (changed && !calm.matches) {
+    if (leaving && changed && !calm.matches) {
       leaving.dataset.leave = preview ? "next" : "prev";
       leaving.addEventListener("animationend", swap, { once: true });
     } else {
@@ -275,9 +338,152 @@ const shifts = [14, -18, 6];
     }
   }
 
+  // Show the week that holds today (Pacific time), mark today and the days already gone, and line up the next week
+  // as a preview. Runs on load, and again if the board is drawn anew.
+  function adopt() {
+    const today = todayInSlo();
+    weeks = [...document.querySelectorAll<HTMLElement>("[data-week-start]")];
+    current =
+      weeks.find((week) => today >= week.dataset.weekStart! && today <= addDays(week.dataset.weekStart!, 6)) ??
+      (today < weeks[0].dataset.weekStart! ? weeks[0] : weeks[weeks.length - 1]);
+    current.querySelectorAll<HTMLElement>("[data-date]").forEach((day) => {
+      const date = day.dataset.date!;
+      day.classList.toggle("is-today", date === today);
+      day.classList.toggle("is-past", date < today);
+    });
+    // The next week can be previewed. It is marked as tentative so nobody treats it as final.
+    next = weeks[weeks.indexOf(current) + 1];
+    if (toggle) toggle.style.display = next ? "" : "none";
+    showing = undefined;
+    show(view === "next" && next ? "next" : "current");
+  }
+
   buttons.forEach((button) => button.addEventListener("click", () => show(button.dataset.view as "current" | "next")));
-  if (!next) document.querySelector<HTMLElement>(".board__toggle")?.remove();
-  show("current");
+  adopt();
+
+  // ---------- Drawing the board again ----------
+
+  const copy = (name: string) =>
+    document
+      .querySelector<HTMLTemplateElement>(`template[data-tpl="${name}"]`)!
+      .content.firstElementChild!.cloneNode(true) as HTMLElement;
+  const text = (parent: Element, selector: string, value: string) => {
+    parent.querySelector(selector)!.textContent = value;
+  };
+
+  /** Fill one event card (copied from the template) with an event. */
+  function fillCard(card: HTMLElement, event: Occurrence, wobble: number) {
+    card.dataset.preset = event.preset;
+    card.dataset.wobble = String(wobble);
+    card.querySelector("path")!.setAttribute("d", doodles[event.preset]);
+    text(card, ".event-card__title", event.title);
+    if (event.time) text(card, ".event-card__time", tightTime(event.time));
+    else card.querySelector(".event-card__time")?.remove();
+    if (event.place) text(card, ".event-card__place", event.place);
+    else card.querySelector(".event-card__place")?.remove();
+  }
+
+  function drawWeeks(entries: CalendarEntry[]) {
+    board.querySelectorAll(".week").forEach((week) => week.remove());
+    buildWeeks(entries, todayInSlo(), 26).forEach((week) => {
+      const layout = layoutWeek(week);
+      const el = copy("week");
+      el.dataset.weekStart = week.start;
+      el.dataset.label = week.label;
+      const days = el.querySelector<HTMLElement>(".days")!;
+      days.style.cssText = `--column-height: ${layout.columnHeight}px; --phone-height: ${layout.phoneHeight}px`;
+      const thread = days.querySelector("svg")!;
+      thread.setAttribute("viewBox", `0 0 326 ${layout.phoneHeight}`);
+      thread.querySelector("path")!.setAttribute("d", layout.thread);
+
+      layout.days.forEach(({ day, slots, breaks, phoneHeight }, dayIndex) => {
+        const li = copy("day");
+        li.dataset.date = day.key;
+        li.style.cssText = `--day-height: ${phoneHeight}px; --col: ${dayIndex + 1}`;
+        text(li, ".day__name", day.name);
+        text(li, ".day__number", String(day.dayOfMonth));
+        text(li, ".day__kanji", day.kanji);
+        const events = li.querySelector(".day__events")!;
+        for (const { event, top, tilt, wobble } of slots) {
+          const slot = copy("slot");
+          slot.style.cssText = `--top: ${top}px; --tilt: ${tilt}deg`;
+          fillCard(slot.querySelector(".event-card")!, event, wobble);
+          events.append(slot);
+        }
+        for (const { event } of breaks.filter(({ first }) => first)) {
+          const slot = copy("slot");
+          slot.classList.add("slot--break");
+          fillCard(slot.querySelector(".event-card")!, event, 0);
+          events.append(slot);
+        }
+        const column = li.querySelector(".day__column")!;
+        if (slots.length === 0 && breaks.length === 0) column.append(copy("quiet"));
+        if (breaks.length > 0 && !breaks[0].first && slots.length === 0) column.append(copy("quiet-break"));
+        days.append(li);
+      });
+
+      for (const { event, start, length } of layout.spans) {
+        const span = copy("span");
+        span.style.cssText = `--col: ${start + 1}; --len: ${length}`;
+        span.querySelector("path")!.setAttribute("d", doodles[event.preset]);
+        text(span, "h3", event.title);
+        text(span, "p", [event.time, event.place].filter(Boolean).join("  ·  "));
+        days.append(span);
+      }
+      board.append(el);
+    });
+  }
+
+  const tilts = [-0.8, 0.9, -0.6];
+  const shifts = [14, -18, 6];
+
+  function drawTickets(entries: CalendarEntry[]) {
+    const big = comingUp(entries, todayInSlo());
+    let section = document.querySelector<HTMLElement>(".coming");
+    if (big.length === 0) return section?.remove();
+    if (!section) {
+      section = copy("coming");
+      section.dataset.reveal = "up";
+      section.classList.add("is-visible");
+      document.querySelector(".forecast__inner")!.append(section);
+    }
+    section.querySelector(".coming__list")!.replaceChildren(
+      ...big.map((entry, i) => {
+        const ticket = copy("ticket");
+        ticket.classList.add("is-visible");
+        ticket.dataset.side = i % 2 === 0 ? "right" : "left";
+        ticket.dataset.look = ticketLook(entry.preset);
+        ticket.style.cssText = `--tilt: ${tilts[i % tilts.length]}deg; --shift: ${shifts[i % shifts.length]}px`;
+        text(ticket, ".ticket__kicker", entry.date ? weekdayName(entry.date) : "Save the date");
+        text(ticket, ".ticket__title", entry.title);
+        const details = [entry.time, entry.place].filter(Boolean).join("   ·   ");
+        if (details) text(ticket, ".ticket__details", details);
+        else ticket.querySelector(".ticket__details")?.remove();
+        text(ticket, ".ticket__month", entry.date ? monthName(entry.date) : "DATE");
+        const day = ticket.querySelector<HTMLElement>(".ticket__day")!;
+        const number = entry.date ? String(entry.date.getUTCDate()) : "TBD";
+        day.textContent = number;
+        if (/^\d+$/.test(number)) day.removeAttribute("data-text");
+        else day.setAttribute("data-text", "");
+        return ticket;
+      }),
+    );
+  }
+
+  // The page was built with the events as they were then. Ask Supabase for the latest, and if an admin has changed
+  // anything since, draw the board and the tickets again. Nothing changes on screen when they match.
+  const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
+  const baked = JSON.stringify(
+    (JSON.parse(document.getElementById("calendar-data")!.textContent!) as { id: string }[]).sort(byId),
+  );
+  void loadCalendarRows().then((rows) => {
+    if (!rows) return;
+    const fresh = rows.map(entryFromRow);
+    if (JSON.stringify([...fresh].sort(byId)) === baked) return;
+    drawWeeks(fresh);
+    drawTickets(fresh);
+    adopt();
+  });
 </script>
 
 <style>

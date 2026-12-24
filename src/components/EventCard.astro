@@ -110,7 +110,7 @@ const { preset, title, time, place, wobble = 0 } = Astro.props;
     --edge: 1.8px solid #cd3c3c;
   }
 
-  .event-card[data-preset="volleyball"] {
+  .event-card[data-preset="sports"] {
     --paper: var(--color-orange);
     --soft: #6e3c1e;
     --edge: 2px dashed #be6e28;
@@ -145,6 +145,14 @@ const { preset, title, time, place, wobble = 0 } = Astro.props;
     --ink: #6e4630;
     --soft: #8c6950;
     --edge: 1.8px dashed #966941;
+  }
+
+  /* Anything else: a quiet gray card. */
+  .event-card[data-preset="other"] {
+    --paper: #f1eeec;
+    --ink: #3c3c3c;
+    --soft: #787878;
+    --edge: 2px solid #b9b3b0;
   }
 
   /* A break from school: warm amber paper with a stitched line. The long title is set a little smaller. */
@@ -197,7 +205,7 @@ const { preset, title, time, place, wobble = 0 } = Astro.props;
     right: 6px;
   }
 
-  .event-card[data-preset="volleyball"] .event-card__time,
+  .event-card[data-preset="sports"] .event-card__time,
   .event-card[data-preset="jseigakan"] .event-card__time {
     font-size: 10px;
   }

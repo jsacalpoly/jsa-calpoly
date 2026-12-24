@@ -3,13 +3,14 @@
 export const presetIds = [
   "gen-meeting",
   "fishbowl",
-  "volleyball",
+  "sports",
   "weekend-event",
   "special-event",
   "matcha-run",
   "cookbook",
   "jseigakan",
   "break",
+  "other",
 ] as const;
 
 export type PresetId = (typeof presetIds)[number];
@@ -18,7 +19,7 @@ export type PresetId = (typeof presetIds)[number];
 export const doodles: Record<PresetId, string> = {
   "gen-meeting": "M4 19 C3 9 21 9 20 19 Z M12 19 L12 10 M8 19 L8.5 11.5 M16 19 L15.5 11.5",
   fishbowl: "M3 12 C7 5 15 5 18 12 C15 19 7 19 3 12 Z M18 12 L22 7 M18 12 L22 17 M7.5 11 L8 11.2",
-  volleyball:
+  sports:
     "M12 3 C17 3 21 7 21 12 C21 17 17 21 12 21 C7 21 3 17 3 12 C3 7 7 3 12 3 Z M3 12 C8 10 16 10 21 12 M12 3 C9 8 9 16 12 21",
   "weekend-event":
     "M12 8 C14 8 16 10 16 12 C16 14 14 16 12 16 C10 16 8 14 8 12 C8 10 10 8 12 8 Z M12 2 L12 5 M12 19 L12 22 M2 12 L5 12 M19 12 L22 12 M5 5 L7 7 M17 17 L19 19 M19 5 L17 7 M5 19 L7 17",
@@ -29,6 +30,8 @@ export const doodles: Record<PresetId, string> = {
   // A leaf, for school breaks like Thanksgiving.
   break:
     "M12 3 C18 4 21 10 19 15 C17 19 13 21 12 21 C11 21 7 19 5 15 C3 10 6 4 12 3 Z M12 21 L12 9 M12 13 L16 10 M12 16 L8 13",
+  // A little flag, for anything that does not fit another look.
+  other: "M6 21 L6 4 M6 5 L18 5 L15 9 L18 13 L6 13",
 };
 
 /** A calendar file as the page needs it. */
@@ -38,11 +41,95 @@ export interface CalendarEntry {
   preset: PresetId;
   date?: Date;
   endDate?: Date;
+  /** As it reads on the card, e.g. "6:30 – 8 PM". Made from `start` and `end` when they are set. */
   time?: string;
+  /** HH:MM, 24 hour. Places the card in its column. */
+  start?: string;
+  end?: string;
   place?: string;
   repeat?: "weekly";
   until?: Date;
   featured: boolean;
+}
+
+/** A row of the Supabase `calendar_events` table (see supabase/schema.sql, section 14). */
+export interface CalendarRow {
+  id: string;
+  title: string;
+  preset: PresetId;
+  /** YYYY-MM-DD */
+  date: string | null;
+  /** YYYY-MM-DD. For a repeating event this is the last day it happens. */
+  end_date: string | null;
+  /** Free text, only for events from before start and end times (and a break's "NO EVENTS"). */
+  time: string | null;
+  /** HH:MM or HH:MM:SS */
+  start_time: string | null;
+  end_time: string | null;
+  place: string | null;
+  repeat_weekly: boolean;
+  featured: boolean;
+  /** Kept in the admin list, but left off the public pages. */
+  hidden: boolean;
+}
+
+const asDay = (day: string | null) => (day ? new Date(`${day}T00:00:00Z`) : undefined);
+
+/** "6:30 – 8 PM", "12 – 3 PM", "11 AM – 1 PM", or "7:00 PM" with no end. Times are HH:MM, 24 hour. */
+export function formatTimeRange(start: string, end?: string | null): string {
+  const parts = (time: string) => {
+    const [h, m] = time.split(":").map(Number);
+    return { h12: h % 12 || 12, m, pm: h >= 12 };
+  };
+  const clock = ({ h12, m }: { h12: number; m: number }, always: boolean) =>
+    m || always ? `${h12}:${String(m).padStart(2, "0")}` : String(h12);
+  const s = parts(start);
+  const meridiem = (pm: boolean) => (pm ? "PM" : "AM");
+  if (!end) return `${clock(s, true)} ${meridiem(s.pm)}`;
+  const e = parts(end);
+  return `${clock(s, false)}${s.pm === e.pm ? "" : ` ${meridiem(s.pm)}`} – ${clock(e, false)} ${meridiem(e.pm)}`;
+}
+
+/** Reads an older free-text time ("6:30 – 8 PM", "7:00 PM") into HH:MM start and end, or null if it is not one. */
+export function parseTimeText(text: string): { start: string; end?: string } | null {
+  const match = text
+    .trim()
+    .match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?\s*(?:[–-]\s*(\d{1,2})(?::(\d{2}))?\s*(AM|PM))?$/i);
+  if (!match) return null;
+  const [, h1, m1 = "0", mer1, h2, m2 = "0", mer2] = match;
+  const to24 = (h: string, m: string, mer?: string) => {
+    let hour = Number(h) % 12;
+    if (mer?.toUpperCase() === "PM") hour += 12;
+    return `${String(hour).padStart(2, "0")}:${m.padStart(2, "0")}`;
+  };
+  if (!h2) return mer1 ? { start: to24(h1, m1, mer1) } : null;
+  // "12 – 3 PM": the start has no AM or PM of its own, so it takes the end's, unless that would put it after the end.
+  const end = to24(h2, m2, mer2);
+  let start = to24(h1, m1, mer1 ?? mer2);
+  if (!mer1 && start >= end) start = to24(h1, m1, mer2.toUpperCase() === "PM" ? "AM" : "PM");
+  return { start, end };
+}
+
+/** Only a repeating event (its last week) or a break (it runs over several days) has an end date. For any other event the
+ *  date is the whole event, so a stray end date can never spread it over days it is not on. */
+export const usesEndDate = (preset: PresetId, repeatWeekly: boolean) => repeatWeekly || preset === "break";
+
+/** A table row as the page needs it. */
+export function entryFromRow(row: CalendarRow): CalendarEntry {
+  return {
+    id: row.id,
+    title: row.title,
+    preset: presetIds.includes(row.preset) ? row.preset : "other",
+    date: asDay(row.date),
+    endDate: !row.repeat_weekly && usesEndDate(row.preset, false) ? asDay(row.end_date) : undefined,
+    until: row.repeat_weekly ? asDay(row.end_date) : undefined,
+    repeat: row.repeat_weekly ? "weekly" : undefined,
+    time: row.start_time ? formatTimeRange(row.start_time, row.end_time) : (row.time ?? undefined),
+    start: row.start_time?.slice(0, 5) ?? undefined,
+    end: row.end_time?.slice(0, 5) ?? undefined,
+    place: row.place ?? undefined,
+    featured: row.featured,
+  };
 }
 
 /** One event on one day of the board. */
@@ -51,6 +138,7 @@ export interface Occurrence {
   title: string;
   preset: PresetId;
   time?: string;
+  start?: string;
   place?: string;
 }
 
@@ -93,7 +181,8 @@ export const weekStartFor = (key: string) => addDays(key, -((weekdayOf(key) - WE
 
 /** Hour an event starts, to place it in its column. All day (and "No events", for a break) goes to the top, and
  *  "5:30 & 6:30 PM" starts at 5:30. */
-export function startHour(time?: string): number {
+export function startHour(time?: string, start?: string): number {
+  if (start) return Number(start.slice(0, 2)) + Number(start.slice(3, 5)) / 60;
   if (!time || /all day|no events/i.test(time)) return 8;
   const match = time.match(/(\d{1,2})(?::(\d{2}))?/);
   if (!match) return 12;
@@ -129,7 +218,14 @@ export function buildWeeks(entries: CalendarEntry[], today: string, count: numbe
   for (const entry of entries) {
     for (const key of daysFor(entry, firstStart, lastDay)) {
       const list = byDay.get(key) ?? [];
-      list.push({ id: entry.id, title: entry.title, preset: entry.preset, time: entry.time, place: entry.place });
+      list.push({
+        id: entry.id,
+        title: entry.title,
+        preset: entry.preset,
+        time: entry.time,
+        start: entry.start,
+        place: entry.place,
+      });
       byDay.set(key, list);
     }
   }
@@ -138,7 +234,7 @@ export function buildWeeks(entries: CalendarEntry[], today: string, count: numbe
     const days = Array.from({ length: 7 }, (_, d): Day => {
       const key = addDays(start, d);
       const events = (byDay.get(key) ?? []).sort(
-        (a, b) => startHour(a.time) - startHour(b.time) || a.title.localeCompare(b.title),
+        (a, b) => startHour(a.time, a.start) - startHour(b.time, b.start) || a.title.localeCompare(b.title),
       );
       const weekday = weekdayOf(key);
       return { key, name: names[weekday], kanji: kanji[weekday], dayOfMonth: Number(key.slice(8)), events };
@@ -190,7 +286,7 @@ export function upcoming(entries: CalendarEntry[], today: string, count = 8): Up
       preset: event.preset,
       time: event.time,
       place: event.place,
-      hour: startHour(event.time),
+      hour: startHour(event.time, event.start),
     }));
 }
 
@@ -209,10 +305,14 @@ export const weekdayName = (date: Date) => weekdays[date.getUTCDay()];
 
 // ---------- Board layout ----------
 
-const COLUMN_BASE = 420; // height of a day column on desktop
+// A day column is a timeline: a card sits as far down as its start time is late in the day.
+const DAY_START = 9; // 9 AM is the top of the column (earlier and "all day" events sit there too)
+const DAY_END = 21; // 9 PM is the bottom (later ones sit there)
+const HOUR_PX = 24; // how far down one hour moves a card
 const CARD_HEIGHT = 128; // a card is about this tall, used to keep two events on one day from overlapping
 const CARD_TOP = 18; // the earliest an event sits in its column
 const KANJI_ZONE = 100; // room left at the bottom of the column for the weekday kanji
+const COLUMN_BASE = CARD_TOP + (DAY_END - DAY_START) * HOUR_PX + CARD_HEIGHT + KANJI_ZONE; // height of a day column on desktop
 const STACK_GAP = 10;
 const PHONE_EVENT_HEIGHT = 170; // phone timeline: height of a day with one event
 const PHONE_QUIET_HEIGHT = 92; // and of a day with nothing planned
@@ -275,7 +375,10 @@ export function layoutWeek(week: Week) {
 
     let previousBottom = -Infinity;
     const slots = day.events.map((event): Slot => {
-      const fraction = Math.min(1, Math.max(0, (startHour(event.time) - 8) / 13));
+      const fraction = Math.min(
+        1,
+        Math.max(0, (startHour(event.time, event.start) - DAY_START) / (DAY_END - DAY_START)),
+      );
       const top = Math.max(CARD_TOP + fraction * range, previousBottom + STACK_GAP);
       previousBottom = top + CARD_HEIGHT;
       columnHeight = Math.max(columnHeight, previousBottom + KANJI_ZONE);

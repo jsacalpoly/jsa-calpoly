@@ -34,7 +34,7 @@ JSA is a community for students who love Japanese culture, food, language and fr
 
 ## Helping with the site
 
-You don't need to be a developer to keep the site current. Most yearly updates (board members, photo albums, projects and calendar events) are edits to small data files, with no page code involved. See [Updating the content](docs/updating-content.md) and the [contributing steps](CONTRIBUTING.md).
+You don't need to be a developer to keep the site current. Most yearly updates (board members, photo albums, projects and calendar events) need no page code: board members and projects are small data files, and photo albums and calendar events are edited on the admin page. See [Updating the content](docs/updating-content.md) and the [contributing steps](CONTRIBUTING.md).
 
 ---
 
@@ -44,15 +44,15 @@ Everything below is technical: how the site is built, run, styled and deployed. 
 
 ### Tech stack
 
-| Layer           | Choice                                    | Purpose                                                                                      |
-| --------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Framework       | [Astro](https://astro.build)              | Builds static HTML from reusable components                                                  |
-| Styling         | Plain CSS                                 | Design tokens as CSS custom properties; flexbox and grid for layout; component-scoped styles |
-| Fonts           | Google Fonts                              | Loaded through font variables so they can be swapped in one place                            |
-| Content         | Astro content collections (Markdown/JSON) | Board members, eras, photo events, calendar events and projects stored as data               |
-| Images          | `astro:assets`                            | Resizes and compresses images at build time                                                  |
-| Version control | GitHub (`jsacalpoly` organization)        | Pull-request workflow                                                                        |
-| Hosting         | Cloudflare Workers (static assets)        | Builds on every push via Workers Builds; production deploys on merge to `main`               |
+| Layer           | Choice                                              | Purpose                                                                                      |
+| --------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Framework       | [Astro](https://astro.build)                        | Builds static HTML from reusable components                                                  |
+| Styling         | Plain CSS                                           | Design tokens as CSS custom properties; flexbox and grid for layout; component-scoped styles |
+| Fonts           | Google Fonts                                        | Loaded through font variables so they can be swapped in one place                            |
+| Content         | Astro content collections (Markdown/JSON), Supabase | Board members, eras, photo events and projects as files; calendar events in Supabase         |
+| Images          | `astro:assets`                                      | Resizes and compresses images at build time                                                  |
+| Version control | GitHub (`jsacalpoly` organization)                  | Pull-request workflow                                                                        |
+| Hosting         | Cloudflare Workers (static assets)                  | Builds on every push via Workers Builds; production deploys on merge to `main`               |
 
 ### Getting started
 

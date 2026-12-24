@@ -1,6 +1,5 @@
 ---
 import { Image } from "astro:assets";
-import { getCollection } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import logo from "../assets/shared/jsa-logo.png";
 import instagram from "../assets/shared/social-instagram.png";
@@ -9,14 +8,15 @@ import linkedin from "../assets/shared/social-linkedin.png";
 import groupme from "../assets/shared/social-groupme.png";
 import blossom from "../assets/eras/blossom.png";
 import { email, groupmeHref, instagramHref, linkedinHref, tiktokHref, venmoHandle, venmoHref } from "../data/contact";
-import { monthName, pickNext, todayInSlo, upcoming, weekdayOfKey, type CalendarEntry } from "../utils/calendar";
+import { getCalendarEntries } from "../lib/calendarEvents";
+import { monthName, pickNext, todayInSlo, upcoming, weekdayOfKey } from "../utils/calendar";
 
-const entries: CalendarEntry[] = (await getCollection("calendar")).map((entry) => ({ id: entry.id, ...entry.data }));
+const entries = await getCalendarEntries();
 const today = todayInSlo();
 const list = upcoming(entries, today);
 
-// What the ticket says when the page is built. The script below picks again in the visitor's browser, so it stays right
-// between deploys.
+// What the ticket says when the page is built. The script below picks again in the visitor's browser, and then asks
+// Supabase for the latest events, so it stays right between builds.
 const next = pickNext(list, today, 0);
 const monthOf = (key: string) => monthName(new Date(`${key}T00:00:00Z`));
 const dayOf = (key: string) => String(Number(key.slice(8)));
@@ -168,42 +168,50 @@ const socials = [
 </BaseLayout>
 
 <script>
-  import { pickNext, todayInSlo, weekdayOfKey, type UpcomingEvent } from "../utils/calendar";
+  import { loadCalendarRows } from "../lib/calendarEvents";
+  import { entryFromRow, pickNext, todayInSlo, upcoming, weekdayOfKey, type UpcomingEvent } from "../utils/calendar";
 
   // Point the ticket at the next event that has not started yet, in Pacific time.
   const ticket = document.querySelector<HTMLElement>("[data-ticket]");
   const raw = document.getElementById("upcoming-events")?.textContent;
 
   if (ticket && raw) {
-    const list: UpcomingEvent[] = JSON.parse(raw);
     const hour =
       Number(
         new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "America/Los_Angeles" }).format(
           new Date(),
         ),
       ) % 24;
-    const next = pickNext(list, todayInSlo(), hour);
     const set = (name: string, text: string) => {
       const el = ticket.querySelector<HTMLElement>(`[data-${name}]`);
       if (el) el.textContent = text;
     };
 
-    if (next) {
-      const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-      set("kicker", `Next up · ${next.key === todayInSlo() ? "Today" : weekdayOfKey(next.key)}`);
-      set("title", next.title);
-      set("details", [next.time, next.place].filter(Boolean).join("  ·  "));
-      set("month", months[Number(next.key.slice(5, 7)) - 1]);
-      set("day", String(Number(next.key.slice(8))));
-      ticket.removeAttribute("data-empty");
-    } else {
-      set("kicker", "Calendar");
-      set("title", "See what's on");
-      set("details", "Meetings and events this week");
-      set("month", "JSA");
-      set("day", "→");
-      ticket.setAttribute("data-empty", "");
-    }
+    const show = (list: UpcomingEvent[]) => {
+      const next = pickNext(list, todayInSlo(), hour);
+      if (next) {
+        const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+        set("kicker", `Next up · ${next.key === todayInSlo() ? "Today" : weekdayOfKey(next.key)}`);
+        set("title", next.title);
+        set("details", [next.time, next.place].filter(Boolean).join("  ·  "));
+        set("month", months[Number(next.key.slice(5, 7)) - 1]);
+        set("day", String(Number(next.key.slice(8))));
+        ticket.removeAttribute("data-empty");
+      } else {
+        set("kicker", "Calendar");
+        set("title", "See what's on");
+        set("details", "Meetings and events this week");
+        set("month", "JSA");
+        set("day", "→");
+        ticket.setAttribute("data-empty", "");
+      }
+    };
+
+    show(JSON.parse(raw));
+    // The events may have been edited since the site was built, so ask again and redraw if they are newer.
+    void loadCalendarRows().then((rows) => {
+      if (rows) show(upcoming(rows.map(entryFromRow), todayInSlo()));
+    });
   }
 </script>
 
