@@ -77,6 +77,8 @@ export function initAlbums(client: SupabaseClient) {
   const featuredList = $("[data-featured-rows]");
   const featuredGroup = $("[data-featured-group]");
   const allHead = $("[data-all-head]");
+  const featuredCountEl = $("[data-featured-count]");
+  const allCountEl = $("[data-all-count]");
   const template = $<HTMLTemplateElement>("[data-album-template]");
   const emptyEl = $("[data-album-empty]");
   const countEl = $("[data-album-count]");
@@ -165,6 +167,8 @@ export function initAlbums(client: SupabaseClient) {
         list.append(row);
       }
     }
+    featuredCountEl.textContent = String(featuredShown);
+    allCountEl.textContent = String(shown - featuredShown);
     featuredGroup.hidden = featuredShown === 0;
     allHead.hidden = featuredShown === 0 || shown === featuredShown;
     emptyEl.hidden = shown > 0;

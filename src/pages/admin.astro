@@ -153,11 +153,13 @@ const albums = await Promise.all(
               <span></span>
             </div>
             <div data-featured-group hidden>
-              <h3 class="group">Featured albums</h3>
+              <h3 class="tier tier--featured">
+                Featured albums <span class="tier__count" data-featured-count></span>
+              </h3>
               <ul class="rows" data-featured-rows></ul>
             </div>
-            <h3 class="group" data-all-head>
-              All albums
+            <h3 class="tier" data-all-head>
+              All albums <span class="tier__count" data-all-count></span>
             </h3>
             <ul class="rows" data-album-rows></ul>
             <p class="empty" data-album-empty hidden>
@@ -554,16 +556,35 @@ const albums = await Promise.all(
     width: 200px;
   }
 
-  .group {
+  .tier {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     margin: 0;
-    padding: 14px 28px 10px;
+    padding: 20px 28px 12px;
     border-bottom: 1px solid var(--color-divider);
-    background: var(--color-cream);
-    color: var(--color-muted);
-    font-size: 13px;
+    color: var(--color-ink);
+    font-size: 15px;
     font-weight: var(--weight-medium);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    line-height: 22px;
+  }
+
+  .tier--featured::before {
+    content: "";
+    width: 4px;
+    height: 18px;
+    border-radius: 2px;
+    background: var(--color-green);
+  }
+
+  .tier__count {
+    padding: 1px 9px;
+    border-radius: 999px;
+    background: #f0f0f0;
+    color: var(--color-muted);
+    font-size: 12px;
+    font-weight: var(--weight-regular, 400);
+    line-height: 20px;
   }
 
   .rows {
