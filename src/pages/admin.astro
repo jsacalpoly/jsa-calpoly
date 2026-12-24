@@ -152,6 +152,13 @@ const albums = await Promise.all(
               <span>Google Photos link</span>
               <span></span>
             </div>
+            <div data-featured-group hidden>
+              <h3 class="group">Featured albums</h3>
+              <ul class="rows" data-featured-rows></ul>
+            </div>
+            <h3 class="group" data-all-head>
+              All albums
+            </h3>
             <ul class="rows" data-album-rows></ul>
             <p class="empty" data-album-empty hidden>
               No albums match.
@@ -545,6 +552,18 @@ const albums = await Promise.all(
 
   .columns__actions {
     width: 200px;
+  }
+
+  .group {
+    margin: 0;
+    padding: 14px 28px 10px;
+    border-bottom: 1px solid var(--color-divider);
+    background: var(--color-cream);
+    color: var(--color-muted);
+    font-size: 13px;
+    font-weight: var(--weight-medium);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
 
   .rows {
