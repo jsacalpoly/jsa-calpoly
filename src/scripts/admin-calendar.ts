@@ -1,5 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { presetIds, todayInSlo, usesEndDate, type CalendarRow, type PresetId } from "../utils/calendar";
+import {
+  formatTimeRange,
+  parseTimeText,
+  presetIds,
+  todayInSlo,
+  usesEndDate,
+  type CalendarRow,
+  type PresetId,
+} from "../utils/calendar";
 
 // The Calendar editor on the admin page. The events are rows in the `calendar_events` table: everyone can read them,
 // only admins can change them (see supabase/schema.sql). The Calendar page asks for the rows every time it opens, so an
@@ -44,6 +52,10 @@ function nextDay(event: CalendarRow, today: string): string | null {
 
 const isUpcoming = (event: CalendarRow, today: string) => (event.date ? nextDay(event, today) !== null : true); // an undated, featured event is still to come
 
+/** How the time reads in the list: from the start and end, or the older typed text. */
+const timeText = (event: CalendarRow) =>
+  event.start_time ? formatTimeRange(event.start_time.slice(0, 5), event.end_time?.slice(0, 5)) : (event.time ?? "");
+
 export function initCalendar(client: SupabaseClient) {
   const $ = <T extends HTMLElement>(selector: string, root: ParentNode = document) => root.querySelector<T>(selector)!;
 
@@ -53,6 +65,13 @@ export function initCalendar(client: SupabaseClient) {
   const pageError = $("[data-cal-error]");
   const template = $<HTMLTemplateElement>("[data-cal-template]");
   const filterButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-cal-filter]")];
+
+  const panel = $("[data-cal-panel]");
+  const selectBar = $("[data-cal-selectbar]");
+  const selectedEl = $("[data-cal-selected]");
+  const selectAll = $<HTMLInputElement>("[data-select-all]");
+  const selected = new Set<string>(); // past events ticked for deleting together
+  let shownIds: string[] = [];
 
   const events = new Map<string, CalendarRow>();
   let filter: Filter = "upcoming";
@@ -85,6 +104,11 @@ export function initCalendar(client: SupabaseClient) {
       return x.localeCompare(y) || a.title.localeCompare(b.title);
     });
 
+    // Ticks only exist on the Past list; drop any that no longer apply.
+    panel.dataset.calMode = filter;
+    shownIds = filter === "past" ? shown.map((event) => event.id) : [];
+    for (const id of [...selected]) if (!shownIds.includes(id)) selected.delete(id);
+
     list.replaceChildren();
     for (const event of shown) {
       const row = (template.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
@@ -95,8 +119,16 @@ export function initCalendar(client: SupabaseClient) {
       const look = $("[data-look]", row);
       look.dataset.preset = event.preset;
       look.textContent = looks[event.preset];
-      $("[data-time]", row).textContent = event.time || "No time set";
+      $("[data-time]", row).textContent = timeText(event) || "No time set";
       $("[data-place]", row).textContent = event.place ?? "";
+
+      const tick = $<HTMLInputElement>("[data-select]", row);
+      tick.checked = selected.has(event.id);
+      tick.addEventListener("change", () => {
+        if (tick.checked) selected.add(event.id);
+        else selected.delete(event.id);
+        updateSelection();
+      });
 
       $("[data-open]", row).addEventListener("click", () => openDrawer(event));
       $("[data-edit]", row).addEventListener("click", () => openDrawer(event));
@@ -108,7 +140,44 @@ export function initCalendar(client: SupabaseClient) {
     emptyEl.textContent = filter === "upcoming" ? "Nothing coming up. Add an event to get started." : "No past events.";
     countEl.textContent = `${shown.length} ${filter} ${shown.length === 1 ? "event" : "events"}`;
     filterButtons.forEach((button) => button.setAttribute("aria-current", String(button.dataset.calFilter === filter)));
+    updateSelection();
   };
+
+  // The bar above the list: how many are ticked, and the buttons that act on them.
+  const updateSelection = () => {
+    selectBar.hidden = selected.size === 0;
+    selectedEl.textContent = `${selected.size} selected`;
+    selectAll.checked = shownIds.length > 0 && selected.size === shownIds.length;
+    selectAll.indeterminate = selected.size > 0 && selected.size < shownIds.length;
+  };
+  selectAll.addEventListener("change", () => {
+    selected.clear();
+    if (selectAll.checked) shownIds.forEach((id) => selected.add(id));
+    list.querySelectorAll<HTMLInputElement>("[data-select]").forEach((tick) => (tick.checked = selectAll.checked));
+    updateSelection();
+  });
+  $("[data-cal-clear]").addEventListener("click", () => {
+    selected.clear();
+    render();
+  });
+  $("[data-cal-delete-selected]").addEventListener("click", async () => {
+    const ids = [...selected];
+    if (busy || ids.length === 0) return;
+    if (!confirm(`Delete ${ids.length} past ${ids.length === 1 ? "event" : "events"}? This can’t be undone.`)) return;
+    busy = true;
+    pageError.hidden = true;
+    const { error } = await client.from("calendar_events").delete().in("id", ids);
+    busy = false;
+    if (error) {
+      console.error("Deleting the calendar events failed:", error);
+      pageError.textContent = "Couldn’t delete those. Please try again.";
+      pageError.hidden = false;
+      return;
+    }
+    ids.forEach((id) => events.delete(id));
+    selected.clear();
+    render();
+  });
 
   filterButtons.forEach((button) =>
     button.addEventListener("click", () => {
@@ -124,7 +193,9 @@ export function initCalendar(client: SupabaseClient) {
   const form = $<HTMLFormElement>("[data-cal-form]");
   const titleEl = $<HTMLInputElement>("[data-title]", form);
   const dateEl = $<HTMLInputElement>("[data-date]", form);
-  const timeEl = $<HTMLInputElement>("[data-time]", form);
+  const startTimeEl = $<HTMLInputElement>("[data-start-time]", form);
+  const endTimeEl = $<HTMLInputElement>("[data-end-time]", form);
+  const timesEl = $("[data-times]", form);
   const endEl = $<HTMLInputElement>("[data-end]", form);
   const placeEl = $<HTMLInputElement>("[data-place]", form);
   const repeatEl = $<HTMLInputElement>("[data-repeat]", form);
@@ -170,6 +241,7 @@ export function initCalendar(client: SupabaseClient) {
   // Only a repeating event (its last week) or a break (its last day) has an end date.
   const syncEnd = () => {
     breakEndField.hidden = !(preset === "break" && !repeatEl.checked);
+    timesEl.hidden = preset === "break"; // a break says "NO EVENTS" instead of a time
     syncRepeat();
   };
   repeatEl.addEventListener("change", syncEnd);
@@ -207,7 +279,10 @@ export function initCalendar(client: SupabaseClient) {
     $("[data-cal-heading]").textContent = event ? "Edit event" : "Add an event";
     titleEl.value = event?.title ?? "";
     dateEl.value = event?.date ?? todayInSlo();
-    timeEl.value = event?.time ?? "";
+    // An event from before start and end times has its time typed as text; read it into the two fields if we can.
+    const typed = event && !event.start_time && event.time ? parseTimeText(event.time) : null;
+    startTimeEl.value = event?.start_time?.slice(0, 5) ?? typed?.start ?? "";
+    endTimeEl.value = event?.end_time?.slice(0, 5) ?? typed?.end ?? "";
     endEl.value = event?.repeat_weekly ? (event.end_date ?? "") : "";
     breakEndEl.value = !event?.repeat_weekly && event?.preset === "break" ? (event.end_date ?? "") : "";
     placeEl.value = event?.place ?? "";
@@ -244,6 +319,8 @@ export function initCalendar(client: SupabaseClient) {
     const featured = isOn(featuredEl);
     const repeat = repeatEl.checked;
     const end = !usesEndDate(preset, repeat) ? "" : repeat ? endEl.value : breakEndEl.value;
+    const start = preset === "break" ? "" : startTimeEl.value;
+    const endTime = start ? endTimeEl.value : "";
     if (!title) return showFormError("Give the event a title.");
     if (!dateEl.value && (!featured || repeat)) {
       return showFormError(
@@ -256,13 +333,19 @@ export function initCalendar(client: SupabaseClient) {
       return showFormError("The end can’t be before the start.");
     }
     if (end && !dateEl.value) return showFormError("Add a start date, or clear the end date.");
+    if (endTimeEl.value && !start && preset !== "break")
+      return showFormError("Add a start time, or clear the end time.");
+    if (endTime && endTime <= start) return showFormError("The end time has to be after the start time.");
 
     const row = {
       title,
       preset,
       date: dateEl.value || null,
       end_date: end || null,
-      time: timeEl.value.trim() || null,
+      // A break keeps its "NO EVENTS" text; every other event has a start and end instead.
+      time: preset === "break" ? (current?.time ?? null) : null,
+      start_time: start || null,
+      end_time: endTime || null,
       place: placeEl.value.trim() || null,
       repeat_weekly: repeat,
       featured,

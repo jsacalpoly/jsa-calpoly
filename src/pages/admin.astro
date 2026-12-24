@@ -141,7 +141,7 @@ const albums = await Promise.all(
 
           <!-- Calendar -->
           <div data-etab-panel="calendar">
-            <section class="panel">
+            <section class="panel" data-cal-panel data-cal-mode="upcoming">
               <header class="panel__head">
                 <div>
                   <h2 class="panel__title">Calendar events</h2>
@@ -162,7 +162,22 @@ const albums = await Promise.all(
                 </div>
               </header>
 
-              <div class="cal cal--head" aria-hidden="true">
+              <div class="selectbar" data-cal-selectbar hidden>
+                <span data-cal-selected></span>
+                <span class="selectbar__actions">
+                  <button class="linklike" type="button" data-cal-clear>
+                    Clear
+                  </button>
+                  <button class="btn btn--danger" type="button" data-cal-delete-selected>
+                    Delete selected
+                  </button>
+                </span>
+              </div>
+
+              <div class="cal cal--head">
+                <span class="cal__select">
+                  <input class="check__box" type="checkbox" data-select-all aria-label="Select all past events" />
+                </span>
                 <span>Date</span>
                 <span>Event</span>
                 <span>Look</span>
@@ -236,30 +251,27 @@ const albums = await Promise.all(
                     <h3 class="group-block__label" id="cal-details-label">
                       Details
                     </h3>
-                    <div class="field__pair">
+                    <div class="field__pair" data-times>
                       <label class="field">
-                        <span class="field__label">Time</span>
-                        <input
-                          class="field__input"
-                          type="text"
-                          maxlength="40"
-                          placeholder="7:00 PM"
-                          autocomplete="off"
-                          data-time
-                        />
+                        <span class="field__label">Start time</span>
+                        <input class="field__input" type="time" data-start-time />
                       </label>
                       <label class="field">
-                        <span class="field__label">Place</span>
-                        <input
-                          class="field__input"
-                          type="text"
-                          maxlength="80"
-                          placeholder="Baker 107"
-                          autocomplete="off"
-                          data-place
-                        />
+                        <span class="field__label">End time (optional)</span>
+                        <input class="field__input" type="time" data-end-time />
                       </label>
                     </div>
+                    <label class="field">
+                      <span class="field__label">Place</span>
+                      <input
+                        class="field__input"
+                        type="text"
+                        maxlength="80"
+                        placeholder="Baker 107"
+                        autocomplete="off"
+                        data-place
+                      />
+                    </label>
                   </section>
 
                   <div class="field">
@@ -510,6 +522,9 @@ const albums = await Promise.all(
     <!-- Copied by the script for every calendar event in the list -->
     <template data-cal-template>
       <li class="cal">
+        <label class="cal__select">
+          <input class="check__box" type="checkbox" data-select aria-label="Select this event" />
+        </label>
         <span class="cal__date">
           <span class="cal__when" data-date></span>
           <span class="cal__note" data-date-note></span>
@@ -1252,6 +1267,42 @@ const albums = await Promise.all(
     text-underline-offset: 3px;
   }
 
+  /* Past events can be ticked and deleted together */
+  .cal__select {
+    display: none;
+  }
+
+  .panel[data-cal-mode="past"] .cal {
+    grid-template-columns: 24px 150px minmax(0, 1.2fr) 170px minmax(0, 1fr) 110px;
+  }
+
+  .panel[data-cal-mode="past"] .cal__select {
+    display: flex;
+    align-items: center;
+  }
+
+  .selectbar {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 28px;
+    border-top: 1px solid var(--color-divider);
+    background: #fdf3f2;
+    font-size: 14px;
+    font-weight: var(--weight-medium);
+  }
+
+  .selectbar[hidden] {
+    display: none;
+  }
+
+  .selectbar__actions {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+  }
+
   /* A small tag in the color of the event's card on the Calendar page */
   .looks {
     display: flex;
@@ -1762,6 +1813,25 @@ const albums = await Promise.all(
     .cal .album__actions {
       grid-column: 1 / -1;
       grid-row: 4;
+    }
+
+    .cal {
+      position: relative;
+    }
+
+    .panel[data-cal-mode="past"] .cal {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    /* On a phone the tick box sits at the end of the Edit / Delete line */
+    .panel[data-cal-mode="past"] .cal__select {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+    }
+
+    .selectbar {
+      padding-inline: 14px;
     }
 
     /* On phones the panel is a sheet that comes up from the bottom */
