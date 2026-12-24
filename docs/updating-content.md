@@ -30,6 +30,10 @@ cover: ../../assets/events/pismo-2026.jpg
 this weekend jsa took a trip down to pismo beach!!
 ```
 
+**Editing the calendar without code.** Sign in as an admin and open **Admin → Editing → Calendar**. **Add event** opens a side panel for the title, date, time, place and look, plus "Repeats every week" (the _Ends_ date is then the last week it happens) and "Feature in Coming up" (a ticket at the top of the Calendar page, which can stay without a date until it is decided). **Edit** and **Delete** are on each row, and **Past** shows events that are over. The events are rows in the Supabase `calendar_events` table, not files. The Calendar page and the `/links` ticket are built with a copy of the table and ask Supabase again when they open, so an edit shows up right away, with no rebuild.
+
+**Setting up the calendar table (one time).** In the Supabase **SQL Editor**, run section 14 of `supabase/schema.sql`, then `supabase/calendar-events-import.sql` to add the events that used to be files. Do this before the site is built with this change: a build that can't read the table stops on purpose, so the live site keeps its old calendar.
+
 **Editing albums without code.** Sign in as an admin and open **Admin → Editing → Albums**. There you can add an album (with a cover photo), change its title, date, description, cover, Google Photos link or featured spot, or remove it. Links are private and save right away. The rest is stored in Supabase and shows on the Photos page about a minute after you save, because the admin page rebuilds the site for you (one-time setup below). Albums written as files in `src/content/events` still work; an edit made on the admin page sits on top of the file, and removing one only hides it.
 
 **Publishing album edits (one-time setup).** The Photos page is built from the album edits, so saving one has to rebuild the site. The admin page does that through a small Supabase function, `supabase/functions/publish-site`, which asks Cloudflare to build. It only works for signed-in admins.

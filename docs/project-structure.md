@@ -8,7 +8,6 @@
 │   ├── components/          # Reusable pieces (match the Figma components)
 │   ├── content/             # Site data (edit these to update content)
 │   │   ├── boards/          # One file per board year
-│   │   ├── calendar/        # One file per event on the Forecast calendar (/calendar)
 │   │   ├── eras/            # One file per past board era
 │   │   ├── events/          # One file per photo gallery album
 │   │   └── projects/        # One file per project, shown on /projects (and some on the home page)
