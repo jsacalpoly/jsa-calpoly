@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase } from "../lib/supabase";
 import { initAlbums } from "./admin-albums";
+import { initCalendar } from "./admin-calendar";
 
 // The admin page: who is waiting, who is a member, who is an admin, and buttons to change that.
 // Admins only. Anyone else is sent to the home page. The database enforces the same rule (see supabase/schema.sql).
@@ -237,7 +238,9 @@ const start = async (client: SupabaseClient) => {
   searchEl.addEventListener("input", render);
   approveAll.addEventListener("click", () => void approveEveryone());
 
-  // People / Editing. The choice is kept in the address (#editing) so a refresh stays where you were.
+  // People / Editing, and inside Editing the Calendar / Albums tabs. The choice is kept in the address (#editing,
+  // #editing-albums) so a refresh stays where you were.
+  let editing = "calendar";
   const showGroup = (group: string) => {
     document.querySelectorAll<HTMLElement>("[data-group-panel]").forEach((panel) => {
       panel.hidden = panel.dataset.groupPanel !== group;
@@ -245,13 +248,29 @@ const start = async (client: SupabaseClient) => {
     document.querySelectorAll<HTMLElement>("[data-group]").forEach((button) => {
       button.setAttribute("aria-current", String(button.dataset.group === group));
     });
-    history.replaceState(null, "", group === "editing" ? "#editing" : location.pathname);
+    const hash = editing === "albums" ? "#editing-albums" : "#editing";
+    history.replaceState(null, "", group === "editing" ? hash : location.pathname);
   };
+  const showEditingTab = (name: string) => {
+    editing = name;
+    document.querySelectorAll<HTMLElement>("[data-etab-panel]").forEach((panel) => {
+      panel.hidden = panel.dataset.etabPanel !== name;
+    });
+    document.querySelectorAll<HTMLElement>("[data-etab]").forEach((button) => {
+      button.setAttribute("aria-current", String(button.dataset.etab === name));
+    });
+    showGroup("editing");
+  };
+  document
+    .querySelectorAll<HTMLElement>("[data-etab]")
+    .forEach((button) => button.addEventListener("click", () => showEditingTab(button.dataset.etab!)));
   document
     .querySelectorAll<HTMLElement>("[data-group]")
     .forEach((button) => button.addEventListener("click", () => showGroup(button.dataset.group!)));
   initAlbums(client);
-  if (location.hash === "#editing") showGroup("editing");
+  initCalendar(client);
+  if (location.hash === "#editing-albums") showEditingTab("albums");
+  else if (location.hash === "#editing") showGroup("editing");
 
   render();
   root.dataset.state = "ready";

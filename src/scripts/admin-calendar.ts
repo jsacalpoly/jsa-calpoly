@@ -1,0 +1,291 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { presetIds, todayInSlo, type CalendarRow, type PresetId } from "../utils/calendar";
+
+// The Calendar editor on the admin page. The events are rows in the `calendar_events` table: everyone can read them,
+// only admins can change them (see supabase/schema.sql). The Calendar page asks for the rows every time it opens, so an
+// edit shows up there right away. src/pages/admin.astro holds the markup this fills in.
+
+type Filter = "upcoming" | "past";
+
+const looks: Record<PresetId, string> = {
+  "gen-meeting": "Gen meeting",
+  fishbowl: "Fishbowl",
+  sports: "Sports",
+  "weekend-event": "Weekend event",
+  "special-event": "Special event",
+  "matcha-run": "Matcha run",
+  cookbook: "Cookbook",
+  jseigakan: "JSEigakan",
+  break: "Break",
+  other: "Other event",
+};
+
+const DAY_MS = 86_400_000;
+const utc = (day: string) => new Date(`${day}T00:00:00Z`);
+const format = (day: string, options: Intl.DateTimeFormatOptions) =>
+  utc(day).toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
+const short = (day: string) => format(day, { weekday: "short", month: "short", day: "numeric" });
+const weekday = (day: string) => format(day, { weekday: "short" });
+
+/** The next day this event happens on or after `today`, or null when it is over. Undated events have none. */
+function nextDay(event: CalendarRow, today: string): string | null {
+  if (!event.date) return null;
+  if (event.repeat_weekly) {
+    if (event.end_date && event.end_date < today) return null;
+    const start = event.date > today ? event.date : today;
+    const wanted = utc(event.date).getUTCDay();
+    const ahead = (wanted - utc(start).getUTCDay() + 7) % 7;
+    const day = new Date(utc(start).getTime() + ahead * DAY_MS).toISOString().slice(0, 10);
+    return event.end_date && day > event.end_date ? null : day;
+  }
+  const last = event.end_date ?? event.date;
+  return last >= today ? (event.date > today ? event.date : today) : null;
+}
+
+const isUpcoming = (event: CalendarRow, today: string) => (event.date ? nextDay(event, today) !== null : true); // an undated, featured event is still to come
+
+export function initCalendar(client: SupabaseClient) {
+  const $ = <T extends HTMLElement>(selector: string, root: ParentNode = document) => root.querySelector<T>(selector)!;
+
+  const list = $("[data-cal-rows]");
+  const emptyEl = $("[data-cal-empty]");
+  const countEl = $("[data-cal-count]");
+  const pageError = $("[data-cal-error]");
+  const template = $<HTMLTemplateElement>("[data-cal-template]");
+  const filterButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-cal-filter]")];
+
+  const events = new Map<string, CalendarRow>();
+  let filter: Filter = "upcoming";
+  let busy = false;
+
+  // ---------- The list ----------
+
+  const whenOf = (event: CalendarRow): [string, string] => {
+    if (!event.date) return ["Date to be decided", "Featured"];
+    const note = event.featured ? "Featured" : "";
+    if (event.repeat_weekly) {
+      const until = event.end_date
+        ? `Repeats weekly until ${format(event.end_date, { month: "short", day: "numeric" })}`
+        : "Repeats weekly";
+      return [`Every ${weekday(event.date)}`, until];
+    }
+    if (event.end_date && event.end_date !== event.date) {
+      return [`${short(event.date)} – ${short(event.end_date)}`, note];
+    }
+    return [short(event.date), note];
+  };
+
+  const render = () => {
+    const today = todayInSlo();
+    const shown = [...events.values()].filter((event) => isUpcoming(event, today) === (filter === "upcoming"));
+    shown.sort((a, b) => {
+      if (filter === "past") return (b.date ?? "").localeCompare(a.date ?? "");
+      // Upcoming: soonest first, events with no date yet at the end.
+      const [x, y] = [nextDay(a, today) ?? "9999", nextDay(b, today) ?? "9999"];
+      return x.localeCompare(y) || a.title.localeCompare(b.title);
+    });
+
+    list.replaceChildren();
+    for (const event of shown) {
+      const row = (template.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
+      const [when, note] = whenOf(event);
+      $("[data-date]", row).textContent = when;
+      $("[data-date-note]", row).textContent = note;
+      $("[data-open]", row).textContent = event.title;
+      const look = $("[data-look]", row);
+      look.dataset.preset = event.preset;
+      look.textContent = looks[event.preset];
+      $("[data-time]", row).textContent = event.time || "No time set";
+      $("[data-place]", row).textContent = event.place ?? "";
+
+      $("[data-open]", row).addEventListener("click", () => openDrawer(event));
+      $("[data-edit]", row).addEventListener("click", () => openDrawer(event));
+      $("[data-delete]", row).addEventListener("click", () => void remove(event));
+      list.append(row);
+    }
+
+    emptyEl.hidden = shown.length > 0;
+    emptyEl.textContent = filter === "upcoming" ? "Nothing coming up. Add an event to get started." : "No past events.";
+    countEl.textContent = `${shown.length} ${filter} ${shown.length === 1 ? "event" : "events"}`;
+    filterButtons.forEach((button) => button.setAttribute("aria-current", String(button.dataset.calFilter === filter)));
+  };
+
+  filterButtons.forEach((button) =>
+    button.addEventListener("click", () => {
+      filter = button.dataset.calFilter as Filter;
+      render();
+    }),
+  );
+
+  // ---------- The side panel ----------
+
+  const drawer = $("[data-cal-drawer]");
+  const backdrop = $("[data-cal-backdrop]");
+  const form = $<HTMLFormElement>("[data-cal-form]");
+  const titleEl = $<HTMLInputElement>("[data-title]", form);
+  const dateEl = $<HTMLInputElement>("[data-date]", form);
+  const timeEl = $<HTMLInputElement>("[data-time]", form);
+  const endEl = $<HTMLInputElement>("[data-end]", form);
+  const placeEl = $<HTMLInputElement>("[data-place]", form);
+  const repeatEl = $<HTMLButtonElement>("[data-repeat]", form);
+  const featuredEl = $<HTMLButtonElement>("[data-featured]", form);
+  const lookButtons = [...form.querySelectorAll<HTMLButtonElement>("[data-looks] [data-preset]")];
+  const deleteButton = $<HTMLButtonElement>("[data-cal-delete]", form);
+  const formError = $("[data-cal-form-error]", form);
+  let current: CalendarRow | null = null; // null while adding a new event
+  let preset: PresetId = "other";
+
+  const showFormError = (message: string) => {
+    formError.textContent = message;
+    formError.hidden = message === "";
+  };
+
+  const setSwitch = (button: HTMLButtonElement, on: boolean) => button.setAttribute("aria-checked", String(on));
+  const isOn = (button: HTMLButtonElement) => button.getAttribute("aria-checked") === "true";
+  [repeatEl, featuredEl].forEach((button) => button.addEventListener("click", () => setSwitch(button, !isOn(button))));
+
+  const setLook = (id: PresetId) => {
+    preset = id;
+    lookButtons.forEach((button) => button.setAttribute("aria-checked", String(button.dataset.preset === id)));
+  };
+  lookButtons.forEach((button) => button.addEventListener("click", () => setLook(button.dataset.preset as PresetId)));
+
+  let closeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const closeDrawer = () => {
+    if (drawer.hidden || drawer.dataset.closing !== undefined) return;
+    drawer.dataset.closing = "";
+    backdrop.dataset.closing = "";
+    closeTimer = setTimeout(
+      () => {
+        drawer.hidden = true;
+        backdrop.hidden = true;
+        delete drawer.dataset.closing;
+        delete backdrop.dataset.closing;
+      },
+      matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 150,
+    );
+  };
+
+  const openDrawer = (event: CalendarRow | null) => {
+    clearTimeout(closeTimer);
+    delete drawer.dataset.closing;
+    delete backdrop.dataset.closing;
+    current = event;
+    $("[data-cal-heading]").textContent = event ? "Edit event" : "Add an event";
+    titleEl.value = event?.title ?? "";
+    dateEl.value = event?.date ?? todayInSlo();
+    timeEl.value = event?.time ?? "";
+    endEl.value = event?.end_date ?? "";
+    placeEl.value = event?.place ?? "";
+    setSwitch(repeatEl, event?.repeat_weekly ?? false);
+    setSwitch(featuredEl, event?.featured ?? false);
+    setLook(event?.preset ?? "other");
+    deleteButton.hidden = !event;
+    showFormError("");
+    backdrop.hidden = false;
+    drawer.hidden = false;
+    titleEl.focus();
+  };
+
+  $("[data-cal-add]").addEventListener("click", () => openDrawer(null));
+  backdrop.addEventListener("click", closeDrawer);
+  document.querySelectorAll("[data-cal-close]").forEach((button) => button.addEventListener("click", closeDrawer));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !drawer.hidden) closeDrawer();
+  });
+
+  // ---------- Saving ----------
+
+  const fail = (message: string) => {
+    busy = false;
+    showFormError(message);
+    form.querySelector<HTMLButtonElement>("[type=submit]")!.disabled = false;
+  };
+
+  form.addEventListener("submit", async (submitEvent) => {
+    submitEvent.preventDefault();
+    if (busy) return;
+    const title = titleEl.value.trim();
+    const featured = isOn(featuredEl);
+    const repeat = isOn(repeatEl);
+    if (!title) return showFormError("Give the event a title.");
+    if (!dateEl.value && (!featured || repeat)) {
+      return showFormError(
+        featured
+          ? "A repeating event needs a date to start from."
+          : "Pick a date, or feature it while the date is still to be decided.",
+      );
+    }
+    if (endEl.value && dateEl.value && endEl.value < dateEl.value) {
+      return showFormError("The end can’t be before the start.");
+    }
+    if (endEl.value && !dateEl.value) return showFormError("Add a start date, or clear the end date.");
+
+    const row = {
+      title,
+      preset,
+      date: dateEl.value || null,
+      end_date: endEl.value || null,
+      time: timeEl.value.trim() || null,
+      place: placeEl.value.trim() || null,
+      repeat_weekly: repeat,
+      featured,
+      updated_at: new Date().toISOString(),
+    };
+
+    busy = true;
+    showFormError("");
+    form.querySelector<HTMLButtonElement>("[type=submit]")!.disabled = true;
+    const query = current
+      ? client.from("calendar_events").update(row).eq("id", current.id)
+      : client.from("calendar_events").insert(row);
+    const { data, error } = await query.select().single();
+    if (error || !data) {
+      console.error("Saving the calendar event failed:", error);
+      return fail("Couldn’t save that. Please try again.");
+    }
+    busy = false;
+    form.querySelector<HTMLButtonElement>("[type=submit]")!.disabled = false;
+    const saved = data as CalendarRow;
+    events.set(saved.id, saved);
+    closeDrawer();
+    render();
+  });
+
+  const remove = async (event: CalendarRow) => {
+    if (busy || !confirm(`Delete “${event.title}”? It will disappear from the Calendar page.`)) return;
+    busy = true;
+    pageError.hidden = true;
+    const { error } = await client.from("calendar_events").delete().eq("id", event.id);
+    busy = false;
+    if (error) {
+      console.error("Deleting the calendar event failed:", error);
+      pageError.textContent = "Couldn’t delete that. Please try again.";
+      pageError.hidden = false;
+      return;
+    }
+    events.delete(event.id);
+    closeDrawer();
+    render();
+  };
+  deleteButton.addEventListener("click", () => current && void remove(current));
+
+  // ---------- Start ----------
+
+  void client
+    .from("calendar_events")
+    .select("*")
+    .then(({ data, error }) => {
+      if (error) {
+        console.error("Loading the calendar events failed:", error);
+        pageError.textContent = "Couldn’t load the calendar events. Please refresh.";
+        pageError.hidden = false;
+        return;
+      }
+      for (const row of (data ?? []) as CalendarRow[]) {
+        if (presetIds.includes(row.preset)) events.set(row.id, row);
+      }
+      render();
+    });
+}

@@ -3,6 +3,20 @@ import { getCollection } from "astro:content";
 import { getImage } from "astro:assets";
 import BaseLayout from "../layouts/BaseLayout.astro";
 
+// The looks an event can have on the Calendar page. The colors are in EventCard.astro and the `.look` rules below.
+const looks = [
+  { id: "gen-meeting", label: "Gen meeting" },
+  { id: "fishbowl", label: "Fishbowl" },
+  { id: "sports", label: "Sports" },
+  { id: "weekend-event", label: "Weekend event" },
+  { id: "special-event", label: "Special event" },
+  { id: "matcha-run", label: "Matcha run" },
+  { id: "cookbook", label: "Cookbook" },
+  { id: "jseigakan", label: "JSEigakan" },
+  { id: "break", label: "Break" },
+  { id: "other", label: "Other event" },
+];
+
 // Every photo album the site has, newest first. The Google Photos links are not here (they are private and live in
 // Supabase); src/scripts/admin-albums.ts fills them in for admins.
 const albums = await Promise.all(
@@ -114,180 +128,343 @@ const albums = await Promise.all(
           <p class="note">Approving lets someone open every album. You can change this later in Members.</p>
         </div>
 
-        <!-- Editing: for now only the album links. Calendar and Projects join here later. -->
+        <!-- Editing: the calendar and the photo albums. Projects joins here later. -->
         <div data-group-panel="editing" hidden>
           <nav class="tabs" aria-label="Editing">
-            <button class="tab" type="button" aria-current="true">
+            <button class="tab" type="button" aria-current="true" data-etab="calendar">
+              Calendar
+            </button>
+            <button class="tab" type="button" aria-current="false" data-etab="albums">
               Albums
             </button>
           </nav>
 
-          <section class="panel">
-            <header class="panel__head">
-              <div>
-                <h2 class="panel__title">Albums</h2>
-                <p class="panel__desc">The photo albums on the Photos page</p>
-              </div>
-              <div class="tools">
-                <div class="seg" role="group" aria-label="Show">
-                  <button class="seg__btn" type="button" data-album-filter="all" aria-current="true">
-                    All
-                  </button>
-                  <button class="seg__btn" type="button" data-album-filter="missing" aria-current="false">
-                    Missing a link
+          <!-- Calendar -->
+          <div data-etab-panel="calendar">
+            <section class="panel">
+              <header class="panel__head">
+                <div>
+                  <h2 class="panel__title">Calendar events</h2>
+                  <p class="panel__desc">Shown on the Calendar page</p>
+                </div>
+                <div class="tools">
+                  <div class="seg" role="group" aria-label="Show">
+                    <button class="seg__btn" type="button" data-cal-filter="upcoming" aria-current="true">
+                      Upcoming
+                    </button>
+                    <button class="seg__btn" type="button" data-cal-filter="past" aria-current="false">
+                      Past
+                    </button>
+                  </div>
+                  <button class="btn btn--primary" type="button" data-cal-add>
+                    + Add event
                   </button>
                 </div>
-                <label class="search">
-                  <span class="sr-only">Search events</span>
-                  <input type="search" placeholder="Search events" autocomplete="off" data-album-search />
-                </label>
-                <button class="btn btn--primary" type="button" data-add>
-                  + Add album
-                </button>
-              </div>
-            </header>
-
-            <div class="album album--head" aria-hidden="true">
-              <span>Event</span>
-              <span>Google Photos link</span>
-              <span></span>
-            </div>
-            <div data-featured-group hidden>
-              <h3 class="tier tier--featured">
-                Featured albums <span class="tier__count" data-featured-count></span>
-              </h3>
-              <ul class="rows" data-featured-rows></ul>
-            </div>
-            <h3 class="tier" data-all-head>
-              All albums <span class="tier__count" data-all-count></span>
-            </h3>
-            <ul class="rows" data-album-rows></ul>
-            <p class="empty" data-album-empty hidden>
-              No albums match.
-            </p>
-
-            <footer class="panel__foot">
-              <span data-album-count></span>
-            </footer>
-          </section>
-
-          <p class="note note--center">
-            Featured albums appear at the top of the Photos page for everyone. Keep it to 3–5. Edits go live about a
-            minute after you save.
-          </p>
-          <p class="toast" data-publish-status role="status" hidden></p>
-
-          <div class="drawer-backdrop" data-drawer-backdrop hidden></div>
-          <aside class="drawer" data-drawer role="dialog" aria-modal="true" aria-labelledby="drawer-heading" hidden>
-            <form class="drawer__form" data-form novalidate>
-              <header class="drawer__head">
-                <h2 class="drawer__heading" id="drawer-heading" data-drawer-heading>
-                  Edit album
-                </h2>
-                <button class="drawer__close" type="button" data-drawer-close aria-label="Close">
-                  ×
-                </button>
               </header>
 
-              <div class="drawer__body">
-                <label class="field">
-                  <span class="field__label">Title</span>
-                  <input class="field__input" type="text" maxlength="120" autocomplete="off" data-title />
-                </label>
+              <div class="cal cal--head" aria-hidden="true">
+                <span>Date</span>
+                <span>Event</span>
+                <span>Look</span>
+                <span>Time &amp; place</span>
+                <span></span>
+              </div>
+              <ul class="rows" data-cal-rows></ul>
+              <p class="empty" data-cal-empty hidden></p>
 
-                <div class="field__pair">
+              <footer class="panel__foot">
+                <span data-cal-count></span>
+              </footer>
+            </section>
+
+            <p class="note note--center">Changes show on the Calendar page right away.</p>
+            <p class="error" role="alert" data-cal-error hidden></p>
+
+            <div class="drawer-backdrop" data-cal-backdrop hidden></div>
+            <aside class="drawer" data-cal-drawer role="dialog" aria-modal="true" aria-labelledby="cal-heading" hidden>
+              <form class="drawer__form" data-cal-form novalidate>
+                <header class="drawer__head">
+                  <h2 class="drawer__heading" id="cal-heading" data-cal-heading>
+                    Add an event
+                  </h2>
+                  <button class="drawer__close" type="button" data-cal-close aria-label="Close">
+                    ×
+                  </button>
+                </header>
+
+                <div class="drawer__body">
                   <label class="field">
-                    <span class="field__label">Date</span>
-                    <input class="field__input" type="date" data-date />
+                    <span class="field__label">Title</span>
+                    <input class="field__input" type="text" maxlength="120" autocomplete="off" data-title />
                   </label>
+
+                  <div class="field__pair">
+                    <label class="field">
+                      <span class="field__label">Date</span>
+                      <input class="field__input" type="date" data-date />
+                    </label>
+                    <label class="field">
+                      <span class="field__label">Time</span>
+                      <input
+                        class="field__input"
+                        type="text"
+                        maxlength="40"
+                        placeholder="7:00 PM"
+                        autocomplete="off"
+                        data-time
+                      />
+                    </label>
+                  </div>
+
+                  <div class="field__pair">
+                    <label class="field">
+                      <span class="field__label">Ends (optional)</span>
+                      <input class="field__input" type="date" data-end />
+                    </label>
+                    <label class="field">
+                      <span class="field__label">Place</span>
+                      <input
+                        class="field__input"
+                        type="text"
+                        maxlength="80"
+                        placeholder="Baker 107"
+                        autocomplete="off"
+                        data-place
+                      />
+                    </label>
+                  </div>
+
                   <div class="switch-row">
                     <button
                       class="switch"
                       type="button"
                       role="switch"
-                      aria-checked="true"
-                      data-show-date
-                      aria-label="Show the date"
+                      aria-checked="false"
+                      data-repeat
+                      aria-label="Repeats every week"
                     ></button>
                     <div>
-                      <p class="switch-row__label">Show the date</p>
-                      <p class="field__hint">Turn off if the real date isn’t known.</p>
+                      <p class="switch-row__label">Repeats every week</p>
+                      <p class="field__hint">Shows on this weekday every week until the end date.</p>
                     </div>
                   </div>
-                </div>
 
-                <div class="field">
-                  <span class="field__label">Cover photo</span>
-                  <div class="cover">
-                    <img class="cover__img" alt="" data-cover-preview />
-                    <div class="cover__side">
-                      <label class="btn cover__btn">
-                        <span data-cover-label>Replace photo</span>
-                        <input class="sr-only" type="file" accept="image/jpeg,image/png,image/webp" data-cover-file />
-                      </label>
-                      <p class="field__hint">JPG or PNG, landscape works best.</p>
+                  <div class="field">
+                    <span class="field__label" id="cal-look-label">
+                      Look
+                    </span>
+                    <div class="looks" role="radiogroup" aria-labelledby="cal-look-label" data-looks>
+                      {looks.map(({ id, label }) => (
+                        <button class="look" type="button" role="radio" aria-checked="false" data-preset={id}>
+                          {label}
+                        </button>
+                      ))}
                     </div>
                   </div>
-                </div>
 
-                <label class="field">
-                  <span class="field__label">Description</span>
-                  <textarea
-                    class="field__input field__input--area"
-                    rows="4"
-                    maxlength="1000"
-                    data-description
-                  ></textarea>
-                  <span class="field__hint">Shown on the back of the polaroid.</span>
-                </label>
-
-                <label class="field">
-                  <span class="field__label">Google Photos link</span>
-                  <input
-                    class="field__input"
-                    type="url"
-                    placeholder="https://photos.app.goo.gl/…"
-                    autocomplete="off"
-                    data-link
-                  />
-                  <span class="field__hint" data-link-hint>
-                    Only approved members see this.
-                  </span>
-                </label>
-
-                <div class="switch-row">
-                  <button
-                    class="switch"
-                    type="button"
-                    role="switch"
-                    aria-checked="false"
-                    data-featured
-                    aria-label="Featured"
-                  ></button>
-                  <div>
-                    <p class="switch-row__label">Featured</p>
-                    <p class="field__hint" data-featured-hint>
-                      Shows in the Featured albums row.
-                    </p>
+                  <div class="switch-row">
+                    <button
+                      class="switch"
+                      type="button"
+                      role="switch"
+                      aria-checked="false"
+                      data-featured
+                      aria-label="Feature in Coming up"
+                    ></button>
+                    <div>
+                      <p class="switch-row__label">Feature in “Coming up”</p>
+                      <p class="field__hint">
+                        Adds a ticket at the top of the Calendar page. The date can be left empty until it’s decided.
+                      </p>
+                    </div>
                   </div>
+
+                  <p class="drawer__error" role="alert" data-cal-form-error hidden></p>
                 </div>
 
-                <p class="drawer__error" role="alert" data-form-error hidden></p>
+                <footer class="drawer__foot">
+                  <button class="drawer__remove" type="button" data-cal-delete>
+                    Delete event
+                  </button>
+                  <button class="btn" type="button" data-cal-close>
+                    Cancel
+                  </button>
+                  <button class="btn btn--primary" type="submit">
+                    Save event
+                  </button>
+                </footer>
+              </form>
+            </aside>
+          </div>
+
+          <div data-etab-panel="albums" hidden>
+            <section class="panel">
+              <header class="panel__head">
+                <div>
+                  <h2 class="panel__title">Albums</h2>
+                  <p class="panel__desc">The photo albums on the Photos page</p>
+                </div>
+                <div class="tools">
+                  <div class="seg" role="group" aria-label="Show">
+                    <button class="seg__btn" type="button" data-album-filter="all" aria-current="true">
+                      All
+                    </button>
+                    <button class="seg__btn" type="button" data-album-filter="missing" aria-current="false">
+                      Missing a link
+                    </button>
+                  </div>
+                  <label class="search">
+                    <span class="sr-only">Search events</span>
+                    <input type="search" placeholder="Search events" autocomplete="off" data-album-search />
+                  </label>
+                  <button class="btn btn--primary" type="button" data-add>
+                    + Add album
+                  </button>
+                </div>
+              </header>
+
+              <div class="album album--head" aria-hidden="true">
+                <span>Event</span>
+                <span>Google Photos link</span>
+                <span></span>
               </div>
+              <div data-featured-group hidden>
+                <h3 class="tier tier--featured">
+                  Featured albums <span class="tier__count" data-featured-count></span>
+                </h3>
+                <ul class="rows" data-featured-rows></ul>
+              </div>
+              <h3 class="tier" data-all-head>
+                All albums <span class="tier__count" data-all-count></span>
+              </h3>
+              <ul class="rows" data-album-rows></ul>
+              <p class="empty" data-album-empty hidden>
+                No albums match.
+              </p>
 
-              <footer class="drawer__foot">
-                <button class="drawer__remove" type="button" data-remove>
-                  Remove album
-                </button>
-                <button class="btn" type="button" data-drawer-close>
-                  Cancel
-                </button>
-                <button class="btn btn--primary" type="submit">
-                  Save changes
-                </button>
+              <footer class="panel__foot">
+                <span data-album-count></span>
               </footer>
-            </form>
-          </aside>
+            </section>
+
+            <p class="note note--center">
+              Featured albums appear at the top of the Photos page for everyone. Keep it to 3–5. Edits go live about a
+              minute after you save.
+            </p>
+            <p class="toast" data-publish-status role="status" hidden></p>
+
+            <div class="drawer-backdrop" data-drawer-backdrop hidden></div>
+            <aside class="drawer" data-drawer role="dialog" aria-modal="true" aria-labelledby="drawer-heading" hidden>
+              <form class="drawer__form" data-form novalidate>
+                <header class="drawer__head">
+                  <h2 class="drawer__heading" id="drawer-heading" data-drawer-heading>
+                    Edit album
+                  </h2>
+                  <button class="drawer__close" type="button" data-drawer-close aria-label="Close">
+                    ×
+                  </button>
+                </header>
+
+                <div class="drawer__body">
+                  <label class="field">
+                    <span class="field__label">Title</span>
+                    <input class="field__input" type="text" maxlength="120" autocomplete="off" data-title />
+                  </label>
+
+                  <div class="field__pair">
+                    <label class="field">
+                      <span class="field__label">Date</span>
+                      <input class="field__input" type="date" data-date />
+                    </label>
+                    <div class="switch-row">
+                      <button
+                        class="switch"
+                        type="button"
+                        role="switch"
+                        aria-checked="true"
+                        data-show-date
+                        aria-label="Show the date"
+                      ></button>
+                      <div>
+                        <p class="switch-row__label">Show the date</p>
+                        <p class="field__hint">Turn off if the real date isn’t known.</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <span class="field__label">Cover photo</span>
+                    <div class="cover">
+                      <img class="cover__img" alt="" data-cover-preview />
+                      <div class="cover__side">
+                        <label class="btn cover__btn">
+                          <span data-cover-label>Replace photo</span>
+                          <input class="sr-only" type="file" accept="image/jpeg,image/png,image/webp" data-cover-file />
+                        </label>
+                        <p class="field__hint">JPG or PNG, landscape works best.</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <label class="field">
+                    <span class="field__label">Description</span>
+                    <textarea
+                      class="field__input field__input--area"
+                      rows="4"
+                      maxlength="1000"
+                      data-description
+                    ></textarea>
+                    <span class="field__hint">Shown on the back of the polaroid.</span>
+                  </label>
+
+                  <label class="field">
+                    <span class="field__label">Google Photos link</span>
+                    <input
+                      class="field__input"
+                      type="url"
+                      placeholder="https://photos.app.goo.gl/…"
+                      autocomplete="off"
+                      data-link
+                    />
+                    <span class="field__hint" data-link-hint>
+                      Only approved members see this.
+                    </span>
+                  </label>
+
+                  <div class="switch-row">
+                    <button
+                      class="switch"
+                      type="button"
+                      role="switch"
+                      aria-checked="false"
+                      data-featured
+                      aria-label="Featured"
+                    ></button>
+                    <div>
+                      <p class="switch-row__label">Featured</p>
+                      <p class="field__hint" data-featured-hint>
+                        Shows in the Featured albums row.
+                      </p>
+                    </div>
+                  </div>
+
+                  <p class="drawer__error" role="alert" data-form-error hidden></p>
+                </div>
+
+                <footer class="drawer__foot">
+                  <button class="drawer__remove" type="button" data-remove>
+                    Remove album
+                  </button>
+                  <button class="btn" type="button" data-drawer-close>
+                    Cancel
+                  </button>
+                  <button class="btn btn--primary" type="submit">
+                    Save changes
+                  </button>
+                </footer>
+              </form>
+            </aside>
+          </div>
         </div>
 
         <p class="error" role="alert" data-error hidden></p>
@@ -312,6 +489,32 @@ const albums = await Promise.all(
           </button>
           <button class="linklike linklike--danger" type="button" data-delete>
             Remove
+          </button>
+        </span>
+      </li>
+    </template>
+
+    <!-- Copied by the script for every calendar event in the list -->
+    <template data-cal-template>
+      <li class="cal">
+        <span class="cal__date">
+          <span class="cal__when" data-date></span>
+          <span class="cal__note" data-date-note></span>
+        </span>
+        <button class="cal__title" type="button" data-open></button>
+        <span class="cal__look">
+          <span class="look" data-look></span>
+        </span>
+        <span class="cal__time">
+          <span data-time></span>
+          <span class="cal__note" data-place></span>
+        </span>
+        <span class="album__actions">
+          <button class="linklike" type="button" data-edit>
+            Edit
+          </button>
+          <button class="linklike linklike--danger" type="button" data-delete>
+            Delete
           </button>
         </span>
       </li>
@@ -894,6 +1097,150 @@ const albums = await Promise.all(
     color: var(--color-red);
   }
 
+  /* ---------- Calendar ---------- */
+  .cal {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1.2fr) 170px minmax(0, 1fr) 110px;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 28px;
+    border-bottom: 1px solid var(--color-divider);
+  }
+
+  .cal--head {
+    padding-block: 12px;
+    border-top: 1px solid var(--color-divider);
+    background: #f7f7f7;
+    color: var(--color-muted);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .cal__date,
+  .cal__time {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 14px;
+  }
+
+  .cal__when {
+    color: var(--color-maroon);
+    font-weight: var(--weight-medium);
+  }
+
+  .cal__time {
+    color: var(--color-text-soft);
+  }
+
+  .cal__note {
+    color: var(--color-muted);
+    font-size: 12px;
+    font-weight: var(--weight-light);
+  }
+
+  .cal__title {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 16px;
+    font-weight: var(--weight-medium);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .cal__title:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* A small tag in the color of the event's card on the Calendar page */
+  .looks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .look {
+    display: inline-block;
+    padding: 4px 11px;
+    border: 1.5px solid transparent;
+    border-radius: 6px;
+    background: #f0f0f0;
+    color: #3c3c3c;
+    font: inherit;
+    font-size: 12px;
+    font-weight: var(--weight-medium);
+    line-height: 18px;
+  }
+
+  button.look {
+    cursor: pointer;
+  }
+
+  button.look[aria-checked="true"] {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  .look[data-preset="gen-meeting"] {
+    border-color: var(--color-maroon);
+    background: #fff;
+    color: var(--color-maroon);
+  }
+
+  .look[data-preset="fishbowl"] {
+    border-color: #cd3c3c;
+    background: var(--color-coral);
+    color: #fff;
+  }
+
+  .look[data-preset="sports"] {
+    border-color: var(--color-orange);
+    background: var(--color-orange);
+    color: #4f2a12;
+  }
+
+  .look[data-preset="weekend-event"] {
+    border: 1.5px dashed var(--color-coral);
+    background: var(--color-kanji);
+    color: var(--color-maroon);
+  }
+
+  .look[data-preset="special-event"] {
+    border-color: var(--color-maroon);
+    background: var(--color-maroon);
+    color: #fff;
+  }
+
+  .look[data-preset="matcha-run"] {
+    border-color: var(--color-green);
+    background: var(--color-green);
+    color: #fff;
+  }
+
+  .look[data-preset="cookbook"] {
+    border: 1.5px dashed #966941;
+    background: #f7ead0;
+    color: #6e4630;
+  }
+
+  .look[data-preset="jseigakan"] {
+    border-color: #261e22;
+    background: #261e22;
+    color: #fff;
+  }
+
+  .look[data-preset="break"] {
+    border: 1.5px dashed #cc7a22;
+    background: #fbe4b8;
+    color: #7a3b12;
+  }
+
   /* The little popup that says an edit is being published */
   .toast {
     position: fixed;
@@ -1172,6 +1519,7 @@ const albums = await Promise.all(
     display: flex;
     gap: 12px;
     align-items: center;
+    justify-content: flex-end;
     padding: 18px 32px 24px;
     border-top: 1px solid var(--color-divider);
   }
@@ -1281,6 +1629,41 @@ const albums = await Promise.all(
 
     .album__actions {
       grid-column: 1 / -1;
+    }
+
+    .cal--head {
+      display: none;
+    }
+
+    .cal {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 6px 12px;
+      padding: 12px 14px;
+    }
+
+    .cal__title {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .cal__look {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .cal__date {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+
+    .cal__time {
+      grid-column: 1 / -1;
+      grid-row: 3;
+    }
+
+    .cal .album__actions {
+      grid-column: 1 / -1;
+      grid-row: 4;
     }
 
     /* On phones the panel is a sheet that comes up from the bottom */
