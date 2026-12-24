@@ -331,3 +331,58 @@ create policy "Admins remove album covers"
   on storage.objects for delete
   to authenticated
   using (bucket_id = 'album-covers' and public.is_admin());
+
+-- 14. Calendar events, edited from the admin page -----------------------------
+-- The events on the Calendar page (and the "next up" ticket on /links). Everyone can read them, only admins can change
+-- them. The pages are built with a copy of these rows and then refresh from this table in the browser, so an edit
+-- shows up right away.
+--   repeat_weekly  shows on date's weekday every week; end_date is then the last day it happens (empty = forever)
+--   end_date       otherwise, the last day of an event that runs over several days
+--   featured       adds a ticket to "Coming up"; a featured event may leave the date empty until it is decided
+
+create table if not exists public.calendar_events (
+  id            uuid primary key default gen_random_uuid(),
+  title         text not null check (char_length(title) between 1 and 120),
+  preset        text not null check (preset in (
+                  'gen-meeting', 'fishbowl', 'sports', 'weekend-event', 'special-event',
+                  'matcha-run', 'cookbook', 'jseigakan', 'break', 'other')),
+  date          date,
+  end_date      date,
+  time          text check (time is null or char_length(time) <= 40),
+  place         text check (place is null or char_length(place) <= 80),
+  repeat_weekly boolean not null default false,
+  featured      boolean not null default false,
+  updated_at    timestamptz not null default now(),
+  check (date is not null or featured),
+  check (end_date is null or date is null or end_date >= date)
+);
+
+alter table public.calendar_events enable row level security;
+
+drop policy if exists "Anyone can read calendar events" on public.calendar_events;
+create policy "Anyone can read calendar events"
+  on public.calendar_events for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Admins add calendar events" on public.calendar_events;
+create policy "Admins add calendar events"
+  on public.calendar_events for insert
+  to authenticated
+  with check (public.is_admin());
+
+drop policy if exists "Admins change calendar events" on public.calendar_events;
+create policy "Admins change calendar events"
+  on public.calendar_events for update
+  to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+drop policy if exists "Admins remove calendar events" on public.calendar_events;
+create policy "Admins remove calendar events"
+  on public.calendar_events for delete
+  to authenticated
+  using (public.is_admin());
+
+grant select on public.calendar_events to anon, authenticated;
+grant insert, update, delete on public.calendar_events to authenticated;
