@@ -3,13 +3,14 @@
 export const presetIds = [
   "gen-meeting",
   "fishbowl",
-  "volleyball",
+  "sports",
   "weekend-event",
   "special-event",
   "matcha-run",
   "cookbook",
   "jseigakan",
   "break",
+  "other",
 ] as const;
 
 export type PresetId = (typeof presetIds)[number];
@@ -18,7 +19,7 @@ export type PresetId = (typeof presetIds)[number];
 export const doodles: Record<PresetId, string> = {
   "gen-meeting": "M4 19 C3 9 21 9 20 19 Z M12 19 L12 10 M8 19 L8.5 11.5 M16 19 L15.5 11.5",
   fishbowl: "M3 12 C7 5 15 5 18 12 C15 19 7 19 3 12 Z M18 12 L22 7 M18 12 L22 17 M7.5 11 L8 11.2",
-  volleyball:
+  sports:
     "M12 3 C17 3 21 7 21 12 C21 17 17 21 12 21 C7 21 3 17 3 12 C3 7 7 3 12 3 Z M3 12 C8 10 16 10 21 12 M12 3 C9 8 9 16 12 21",
   "weekend-event":
     "M12 8 C14 8 16 10 16 12 C16 14 14 16 12 16 C10 16 8 14 8 12 C8 10 10 8 12 8 Z M12 2 L12 5 M12 19 L12 22 M2 12 L5 12 M19 12 L22 12 M5 5 L7 7 M17 17 L19 19 M19 5 L17 7 M5 19 L7 17",
@@ -29,6 +30,8 @@ export const doodles: Record<PresetId, string> = {
   // A leaf, for school breaks like Thanksgiving.
   break:
     "M12 3 C18 4 21 10 19 15 C17 19 13 21 12 21 C11 21 7 19 5 15 C3 10 6 4 12 3 Z M12 21 L12 9 M12 13 L16 10 M12 16 L8 13",
+  // A little flag, for anything that does not fit another look.
+  other: "M6 21 L6 4 M6 5 L18 5 L15 9 L18 13 L6 13",
 };
 
 /** A calendar file as the page needs it. */
@@ -43,6 +46,39 @@ export interface CalendarEntry {
   repeat?: "weekly";
   until?: Date;
   featured: boolean;
+}
+
+/** A row of the Supabase `calendar_events` table (see supabase/schema.sql, section 14). */
+export interface CalendarRow {
+  id: string;
+  title: string;
+  preset: PresetId;
+  /** YYYY-MM-DD */
+  date: string | null;
+  /** YYYY-MM-DD. For a repeating event this is the last day it happens. */
+  end_date: string | null;
+  time: string | null;
+  place: string | null;
+  repeat_weekly: boolean;
+  featured: boolean;
+}
+
+const asDay = (day: string | null) => (day ? new Date(`${day}T00:00:00Z`) : undefined);
+
+/** A table row as the page needs it. */
+export function entryFromRow(row: CalendarRow): CalendarEntry {
+  return {
+    id: row.id,
+    title: row.title,
+    preset: presetIds.includes(row.preset) ? row.preset : "other",
+    date: asDay(row.date),
+    endDate: row.repeat_weekly ? undefined : asDay(row.end_date),
+    until: row.repeat_weekly ? asDay(row.end_date) : undefined,
+    repeat: row.repeat_weekly ? "weekly" : undefined,
+    time: row.time ?? undefined,
+    place: row.place ?? undefined,
+    featured: row.featured,
+  };
 }
 
 /** One event on one day of the board. */
