@@ -386,3 +386,21 @@ create policy "Admins remove calendar events"
 
 grant select on public.calendar_events to anon, authenticated;
 grant insert, update, delete on public.calendar_events to authenticated;
+
+-- 15. Start and end times for calendar events ----------------------------------
+-- A time is now a start (and an optional end), so a card can sit in its column by the time of day. The old free text
+-- `time` stays for a break's "NO EVENTS" and for anything not converted below. Run this once after section 14.
+
+alter table public.calendar_events add column if not exists start_time time;
+alter table public.calendar_events add column if not exists end_time time;
+
+alter table public.calendar_events drop constraint if exists calendar_events_times_check;
+alter table public.calendar_events add constraint calendar_events_times_check
+  check (end_time is null or (start_time is not null and end_time > start_time));
+
+-- Turn the times that were typed as text into start and end times.
+update public.calendar_events set start_time = '19:00', time = null where start_time is null and time = '7:00 PM';
+update public.calendar_events set start_time = '18:30', end_time = '20:00', time = null where start_time is null and time = '6:30 – 8 PM';
+update public.calendar_events set start_time = '12:00', end_time = '15:00', time = null where start_time is null and time = '12 – 3 PM';
+update public.calendar_events set start_time = '15:00', end_time = '18:00', time = null where start_time is null and time = '3 – 6 PM';
+update public.calendar_events set start_time = '17:30', end_time = '19:30', time = null where start_time is null and time = '5:30 & 6:30 PM';
