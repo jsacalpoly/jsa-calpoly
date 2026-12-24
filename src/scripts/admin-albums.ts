@@ -124,7 +124,8 @@ export function initAlbums(client: SupabaseClient) {
     albums.set(item.slug, { ...item, coverPath: null, fromFile: true });
   }
 
-  const linkOf = (album: Album) => links.get(album.slug) ?? album.fileLink;
+  // A link written in a site file is what visitors get, so it wins over a row in the table.
+  const linkOf = (album: Album) => album.fileLink || links.get(album.slug) || "";
   const sorted = () =>
     [...albums.values()].sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
   const featuredCount = () => [...albums.values()].filter((album) => album.featured).length;
@@ -223,6 +224,7 @@ export function initAlbums(client: SupabaseClient) {
   const coverLabel = $("[data-cover-label]", form);
   const descriptionEl = $<HTMLTextAreaElement>("[data-description]", form);
   const linkEl = $<HTMLInputElement>("[data-link]", form);
+  const linkHint = $("[data-link-hint]", form);
   const featuredEl = $<HTMLButtonElement>("[data-featured]", form);
   const featuredHint = $("[data-featured-hint]", form);
   const removeButton = $<HTMLButtonElement>("[data-remove]", form);
@@ -278,6 +280,11 @@ export function initAlbums(client: SupabaseClient) {
     coverLabel.textContent = album ? "Replace photo" : "Choose photo";
     descriptionEl.value = album?.description ?? "";
     linkEl.value = album ? linkOf(album) : "";
+    // Featured albums keep their public link in the site file, so it can't be changed from here.
+    linkEl.readOnly = Boolean(album?.fileLink);
+    linkHint.textContent = album?.fileLink
+      ? "This link is public and set in the site file, so it can't be edited here."
+      : "Only approved members see this.";
     setSwitch(featuredEl, album?.featured ?? false);
     featuredHint.textContent = `Shows in the Featured albums row. ${featuredCount()} of ${MAX_FEATURED} used.`;
     removeButton.hidden = !album;
