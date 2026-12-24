@@ -541,6 +541,7 @@ const albums = await Promise.all(
           <button class="linklike" type="button" data-edit>
             Edit
           </button>
+          <button class="linklike" type="button" data-hide></button>
           <button class="linklike linklike--danger" type="button" data-delete>
             Delete
           </button>
@@ -1209,7 +1210,7 @@ const albums = await Promise.all(
   /* ---------- Calendar ---------- */
   .cal {
     display: grid;
-    grid-template-columns: 150px minmax(0, 1.2fr) 170px minmax(0, 1fr) 110px;
+    grid-template-columns: 150px minmax(0, 1.2fr) 170px minmax(0, 1fr) 150px;
     align-items: center;
     gap: 16px;
     padding: 14px 28px;
@@ -1250,6 +1251,13 @@ const albums = await Promise.all(
     font-weight: var(--weight-light);
   }
 
+  .cal--hidden .cal__date,
+  .cal--hidden .cal__title,
+  .cal--hidden .cal__look,
+  .cal--hidden .cal__time {
+    opacity: 0.5;
+  }
+
   .cal__title {
     padding: 0;
     border: 0;
@@ -1273,7 +1281,7 @@ const albums = await Promise.all(
   }
 
   .panel[data-cal-mode="past"] .cal {
-    grid-template-columns: 24px 150px minmax(0, 1.2fr) 170px minmax(0, 1fr) 110px;
+    grid-template-columns: 24px 150px minmax(0, 1.2fr) 170px minmax(0, 1fr) 150px;
   }
 
   .panel[data-cal-mode="past"] .cal__select {

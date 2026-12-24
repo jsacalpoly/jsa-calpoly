@@ -80,8 +80,8 @@ export function initCalendar(client: SupabaseClient) {
   // ---------- The list ----------
 
   const whenOf = (event: CalendarRow): [string, string] => {
-    if (!event.date) return ["Date to be decided", "Featured"];
-    const note = event.featured ? "Featured" : "";
+    if (!event.date) return ["Date to be decided", event.hidden ? "Hidden from the site" : "Featured"];
+    const note = event.hidden ? "Hidden from the site" : event.featured ? "Featured" : "";
     if (event.repeat_weekly) {
       const until = event.end_date
         ? `Repeats weekly until ${format(event.end_date, { month: "short", day: "numeric" })}`
@@ -133,6 +133,13 @@ export function initCalendar(client: SupabaseClient) {
       $("[data-open]", row).addEventListener("click", () => openDrawer(event));
       $("[data-edit]", row).addEventListener("click", () => openDrawer(event));
       $("[data-delete]", row).addEventListener("click", () => void remove(event));
+
+      // Hide keeps an upcoming event in this list but off the public pages. Past events are over, so no button there.
+      const hideButton = $<HTMLButtonElement>("[data-hide]", row);
+      hideButton.textContent = event.hidden ? "Show" : "Hide"; // (a row from before section 16 has no hidden value)
+      hideButton.hidden = filter === "past";
+      row.classList.toggle("cal--hidden", Boolean(event.hidden));
+      hideButton.addEventListener("click", () => void setHidden(event, !event.hidden));
       list.append(row);
     }
 
@@ -370,6 +377,24 @@ export function initCalendar(client: SupabaseClient) {
     closeDrawer();
     render();
   });
+
+  const setHidden = async (event: CalendarRow, hidden: boolean) => {
+    if (busy) return;
+    busy = true;
+    pageError.hidden = true;
+    const { error } = await client.from("calendar_events").update({ hidden }).eq("id", event.id);
+    busy = false;
+    if (error) {
+      console.error("Hiding the calendar event failed:", error);
+      pageError.textContent = hidden
+        ? "Couldn’t hide that. Please try again."
+        : "Couldn’t show that. Please try again.";
+      pageError.hidden = false;
+      return;
+    }
+    events.set(event.id, { ...event, hidden });
+    render();
+  };
 
   const remove = async (event: CalendarRow) => {
     if (busy || !confirm(`Delete “${event.title}”? It will disappear from the Calendar page.`)) return;
