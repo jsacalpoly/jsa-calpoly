@@ -15,7 +15,8 @@ export async function loadCalendarRows(): Promise<CalendarRow[] | null> {
       headers: { apikey: key, Authorization: `Bearer ${key}` },
     });
     if (!response.ok) throw new Error(String(response.status));
-    return (await response.json()) as CalendarRow[];
+    // Hidden events are for the admin list only; the public pages never show them.
+    return ((await response.json()) as CalendarRow[]).filter((row) => !row.hidden);
   } catch (error) {
     console.warn("The calendar events could not be loaded.", error);
     return null;

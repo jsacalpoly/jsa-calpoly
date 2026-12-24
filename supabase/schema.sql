@@ -404,3 +404,9 @@ update public.calendar_events set start_time = '18:30', end_time = '20:00', time
 update public.calendar_events set start_time = '12:00', end_time = '15:00', time = null where start_time is null and time = '12 – 3 PM';
 update public.calendar_events set start_time = '15:00', end_time = '18:00', time = null where start_time is null and time = '3 – 6 PM';
 update public.calendar_events set start_time = '17:30', end_time = '19:30', time = null where start_time is null and time = '5:30 & 6:30 PM';
+
+-- 16. Hiding an event ------------------------------------------------------------
+-- A hidden event stays in the admin list but is left off the Calendar page and the /links ticket, so it can be brought
+-- back later without typing it in again. Run this once after section 15.
+
+alter table public.calendar_events add column if not exists hidden boolean not null default false;

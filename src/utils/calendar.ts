@@ -69,6 +69,8 @@ export interface CalendarRow {
   place: string | null;
   repeat_weekly: boolean;
   featured: boolean;
+  /** Kept in the admin list, but left off the public pages. */
+  hidden: boolean;
 }
 
 const asDay = (day: string | null) => (day ? new Date(`${day}T00:00:00Z`) : undefined);
