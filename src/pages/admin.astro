@@ -198,56 +198,69 @@ const albums = await Promise.all(
                     <input class="field__input" type="text" maxlength="120" autocomplete="off" data-title />
                   </label>
 
-                  <div class="field__pair">
+                  <section class="group-block" aria-labelledby="cal-when-label">
+                    <h3 class="group-block__label" id="cal-when-label">
+                      When
+                    </h3>
                     <label class="field">
                       <span class="field__label">Date</span>
                       <input class="field__input" type="date" data-date />
                     </label>
-                    <label class="field">
-                      <span class="field__label">Time</span>
-                      <input
-                        class="field__input"
-                        type="text"
-                        maxlength="40"
-                        placeholder="7:00 PM"
-                        autocomplete="off"
-                        data-time
-                      />
-                    </label>
-                  </div>
 
-                  <div class="field__pair">
-                    <label class="field">
-                      <span class="field__label">Ends (optional)</span>
-                      <input class="field__input" type="date" data-end />
+                    <label class="field" data-break-end-field hidden>
+                      <span class="field__label">Last day of the break</span>
+                      <input class="field__input" type="date" data-break-end />
                     </label>
-                    <label class="field">
-                      <span class="field__label">Place</span>
-                      <input
-                        class="field__input"
-                        type="text"
-                        maxlength="80"
-                        placeholder="Baker 107"
-                        autocomplete="off"
-                        data-place
-                      />
-                    </label>
-                  </div>
 
-                  <div class="switch-row">
-                    <button
-                      class="switch"
-                      type="button"
-                      role="switch"
-                      aria-checked="false"
-                      data-repeat
-                      aria-label="Repeats every week"
-                    ></button>
-                    <div>
-                      <p class="switch-row__label">Repeats every week</p>
-                      <p class="field__hint">Shows on this weekday every week until the end date.</p>
+                    <div class="repeat">
+                      <label class="check">
+                        <input class="check__box" type="checkbox" data-repeat />
+                        <span class="check__text">
+                          <span class="switch-row__label">Repeats every week</span>
+                          <span class="field__hint" data-repeat-hint>
+                            Turn on for meetings and other weekly events.
+                          </span>
+                        </span>
+                      </label>
+                      <div class="repeat__more" data-repeat-more hidden>
+                        <label class="field">
+                          <span class="field__label">Repeat until (optional)</span>
+                          <input class="field__input" type="date" data-end />
+                        </label>
+                        <p class="repeat__summary" data-repeat-summary></p>
+                      </div>
                     </div>
-                  </div>
+                  </section>
+
+                  <section class="group-block" aria-labelledby="cal-details-label">
+                    <h3 class="group-block__label" id="cal-details-label">
+                      Details
+                    </h3>
+                    <div class="field__pair">
+                      <label class="field">
+                        <span class="field__label">Time</span>
+                        <input
+                          class="field__input"
+                          type="text"
+                          maxlength="40"
+                          placeholder="7:00 PM"
+                          autocomplete="off"
+                          data-time
+                        />
+                      </label>
+                      <label class="field">
+                        <span class="field__label">Place</span>
+                        <input
+                          class="field__input"
+                          type="text"
+                          maxlength="80"
+                          placeholder="Baker 107"
+                          autocomplete="off"
+                          data-place
+                        />
+                      </label>
+                    </div>
+                  </section>
 
                   <div class="field">
                     <span class="field__label" id="cal-look-label">
@@ -1095,6 +1108,87 @@ const albums = await Promise.all(
 
   .linklike--danger {
     color: var(--color-red);
+  }
+
+  /* ---------- The When and Details groups, and the repeat box ---------- */
+  .group-block {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .group-block__label {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 12px;
+    font-weight: var(--weight-medium);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .repeat {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px 18px;
+    border: 1px solid var(--color-divider);
+    border-radius: 8px;
+    background: #faf8f6;
+  }
+
+  .repeat__more {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .repeat__more[hidden] {
+    display: none;
+  }
+
+  .repeat__summary {
+    margin: 0;
+    color: var(--color-maroon);
+    font-size: 14px;
+    font-weight: var(--weight-medium);
+  }
+
+  .check {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    cursor: pointer;
+  }
+
+  .check__box {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    border: 1.5px solid #b9b3b0;
+    border-radius: 6px;
+    background: var(--color-white);
+    appearance: none;
+    cursor: pointer;
+  }
+
+  .check__box:checked {
+    border-color: var(--color-green);
+    background: var(--color-green)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2 6.5L5 9.5L10 3' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / 12px no-repeat;
+  }
+
+  .check__box:focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  .check__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
 
   /* ---------- Calendar ---------- */

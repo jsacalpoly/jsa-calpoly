@@ -127,9 +127,13 @@ export function initCalendar(client: SupabaseClient) {
   const timeEl = $<HTMLInputElement>("[data-time]", form);
   const endEl = $<HTMLInputElement>("[data-end]", form);
   const placeEl = $<HTMLInputElement>("[data-place]", form);
-  const repeatEl = $<HTMLButtonElement>("[data-repeat]", form);
+  const repeatEl = $<HTMLInputElement>("[data-repeat]", form);
+  const repeatMore = $("[data-repeat-more]", form);
+  const repeatHint = $("[data-repeat-hint]", form);
+  const repeatSummary = $("[data-repeat-summary]", form);
+  const breakEndEl = $<HTMLInputElement>("[data-break-end]", form);
+  const breakEndField = $("[data-break-end-field]", form);
   const featuredEl = $<HTMLButtonElement>("[data-featured]", form);
-  const endField = endEl.closest<HTMLElement>(".field")!;
   const lookButtons = [...form.querySelectorAll<HTMLButtonElement>("[data-looks] [data-preset]")];
   const deleteButton = $<HTMLButtonElement>("[data-cal-delete]", form);
   const formError = $("[data-cal-form-error]", form);
@@ -143,16 +147,33 @@ export function initCalendar(client: SupabaseClient) {
 
   const setSwitch = (button: HTMLButtonElement, on: boolean) => button.setAttribute("aria-checked", String(on));
   const isOn = (button: HTMLButtonElement) => button.getAttribute("aria-checked") === "true";
-  // Only a repeating event or a break has an end date; for anything else the field is out of the way.
-  const syncEnd = () => {
-    endField.hidden = !usesEndDate(preset, isOn(repeatEl));
+  featuredEl.addEventListener("click", () => setSwitch(featuredEl, !isOn(featuredEl)));
+
+  // "Every Friday, Nov 13 to Dec 18": says back what the repeat will do.
+  const syncRepeat = () => {
+    const on = repeatEl.checked;
+    repeatMore.hidden = !on;
+    repeatHint.textContent = on
+      ? "Pick the first week and, if it stops, the last."
+      : "Turn on for meetings and other weekly events.";
+    if (!on) return;
+    if (!dateEl.value) {
+      repeatSummary.textContent = "Pick a date above to start from.";
+      return;
+    }
+    const day = (value: string) => format(value, { month: "short", day: "numeric" });
+    const name = format(dateEl.value, { weekday: "long" });
+    repeatSummary.textContent = endEl.value
+      ? `Every ${name}, ${day(dateEl.value)} to ${day(endEl.value)}`
+      : `Every ${name}, starting ${day(dateEl.value)}`;
   };
-  [repeatEl, featuredEl].forEach((button) =>
-    button.addEventListener("click", () => {
-      setSwitch(button, !isOn(button));
-      syncEnd();
-    }),
-  );
+  // Only a repeating event (its last week) or a break (its last day) has an end date.
+  const syncEnd = () => {
+    breakEndField.hidden = !(preset === "break" && !repeatEl.checked);
+    syncRepeat();
+  };
+  repeatEl.addEventListener("change", syncEnd);
+  [dateEl, endEl].forEach((input) => input.addEventListener("input", syncRepeat));
 
   const setLook = (id: PresetId) => {
     preset = id;
@@ -187,9 +208,10 @@ export function initCalendar(client: SupabaseClient) {
     titleEl.value = event?.title ?? "";
     dateEl.value = event?.date ?? todayInSlo();
     timeEl.value = event?.time ?? "";
-    endEl.value = event?.end_date ?? "";
+    endEl.value = event?.repeat_weekly ? (event.end_date ?? "") : "";
+    breakEndEl.value = !event?.repeat_weekly && event?.preset === "break" ? (event.end_date ?? "") : "";
     placeEl.value = event?.place ?? "";
-    setSwitch(repeatEl, event?.repeat_weekly ?? false);
+    repeatEl.checked = event?.repeat_weekly ?? false;
     setSwitch(featuredEl, event?.featured ?? false);
     setLook(event?.preset ?? "other");
     syncEnd();
@@ -220,8 +242,8 @@ export function initCalendar(client: SupabaseClient) {
     if (busy) return;
     const title = titleEl.value.trim();
     const featured = isOn(featuredEl);
-    const repeat = isOn(repeatEl);
-    const end = usesEndDate(preset, repeat) ? endEl.value : "";
+    const repeat = repeatEl.checked;
+    const end = !usesEndDate(preset, repeat) ? "" : repeat ? endEl.value : breakEndEl.value;
     if (!title) return showFormError("Give the event a title.");
     if (!dateEl.value && (!featured || repeat)) {
       return showFormError(
