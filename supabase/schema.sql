@@ -441,6 +441,17 @@ create table if not exists public.project_details (
   updated_at  timestamptz not null default now()
 );
 
+-- If an earlier version of this section was run, bring the table up to date (these do nothing on a fresh table).
+alter table public.project_details add column if not exists subtitle_jp text check (subtitle_jp is null or char_length(subtitle_jp) <= 40);
+alter table public.project_details add column if not exists eyebrow text check (eyebrow is null or char_length(eyebrow) <= 60);
+alter table public.project_details add column if not exists note text check (note is null or char_length(note) <= 80);
+alter table public.project_details add column if not exists tag text check (tag is null or char_length(tag) <= 120);
+alter table public.project_details add column if not exists facts jsonb not null default '[]'
+  check (jsonb_typeof(facts) = 'array' and jsonb_array_length(facts) <= 8);
+alter table public.project_details drop column if exists summary;
+alter table public.project_details drop column if exists blurb;
+alter table public.project_details drop column if exists home_order;
+
 alter table public.project_details enable row level security;
 
 drop policy if exists "Anyone can read project details" on public.project_details;
