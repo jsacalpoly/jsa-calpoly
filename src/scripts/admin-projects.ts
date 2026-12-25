@@ -546,7 +546,7 @@ export function initProjects(client: SupabaseClient) {
       subtitleJp: type === "program" ? titleJpEl.value.trim() : (current?.subtitleJp ?? ""),
       eyebrow: type === "program" ? eyebrowEl.value.trim() : (current?.eyebrow ?? ""),
       note: type === "program" ? noteEl.value.trim() : (current?.note ?? ""),
-      tag: type === "major" ? tagEl.value.trim() : (current?.tag ?? ""),
+      tag: type !== "regular" ? tagEl.value.trim() : (current?.tag ?? ""),
       description: descriptionEl.value.trim(),
       schedule: type === "regular" ? scheduleEl.value.trim() : (current?.schedule ?? ""),
       detail: type === "regular" ? detailEl.value.trim() : (current?.detail ?? ""),

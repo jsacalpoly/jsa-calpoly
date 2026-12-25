@@ -48,7 +48,8 @@ const projects = await Promise.all(
     subtitleJp: entry.data.subtitleJp ?? "",
     eyebrow: entry.data.eyebrow ?? "",
     note: entry.data.note ?? "",
-    tag: entry.data.tag ?? "",
+    // The popup shows this line even when the file does not set it, so the editor starts from what is shown.
+    tag: entry.data.tag ?? (entry.data.type === "major" ? "Major project · open to everyone" : ""),
     facts: entry.data.facts,
     description: (entry.body ?? "").trim(),
     schedule: entry.data.schedule ?? "",
@@ -670,6 +671,7 @@ const projects = await Promise.all(
                           data-grow
                           data-p-schedule
                         ></textarea>
+                        <span class="field__hint">Also the highlighted line at the top of the popup.</span>
                       </label>
                       <label class="field">
                         <span class="field__label">Where / how</span>
@@ -706,7 +708,7 @@ const projects = await Promise.all(
                   <div class="group-block">
                     <p class="group-block__label">In the popup</p>
                     <div class="slot" data-slot="popup-description"></div>
-                    <label class="field" data-for="major">
+                    <label class="field" data-for="major program">
                       <span class="field__label">Headline (optional)</span>
                       <textarea
                         class="field__input field__input--grow"
