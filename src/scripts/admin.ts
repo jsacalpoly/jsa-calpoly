@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase } from "../lib/supabase";
 import { initAlbums } from "./admin-albums";
 import { initCalendar } from "./admin-calendar";
+import { initProjects } from "./admin-projects";
 
 // The admin page: who is waiting, who is a member, who is an admin, and buttons to change that.
 // Admins only. Anyone else is sent to the home page. The database enforces the same rule (see supabase/schema.sql).
@@ -238,8 +239,8 @@ const start = async (client: SupabaseClient) => {
   searchEl.addEventListener("input", render);
   approveAll.addEventListener("click", () => void approveEveryone());
 
-  // People / Editing, and inside Editing the Calendar / Albums tabs. The choice is kept in the address (#editing,
-  // #editing-albums) so a refresh stays where you were.
+  // People / Editing, and inside Editing the Calendar / Albums / Projects tabs. The choice is kept in the address
+  // (#editing, #editing-albums, #editing-projects) so a refresh stays where you were.
   let editing = "calendar";
   const showGroup = (group: string) => {
     document.querySelectorAll<HTMLElement>("[data-group-panel]").forEach((panel) => {
@@ -248,7 +249,7 @@ const start = async (client: SupabaseClient) => {
     document.querySelectorAll<HTMLElement>("[data-group]").forEach((button) => {
       button.setAttribute("aria-current", String(button.dataset.group === group));
     });
-    const hash = editing === "albums" ? "#editing-albums" : "#editing";
+    const hash = editing === "calendar" ? "#editing" : `#editing-${editing}`;
     history.replaceState(null, "", group === "editing" ? hash : location.pathname);
   };
   const showEditingTab = (name: string) => {
@@ -269,7 +270,9 @@ const start = async (client: SupabaseClient) => {
     .forEach((button) => button.addEventListener("click", () => showGroup(button.dataset.group!)));
   initAlbums(client);
   initCalendar(client);
+  initProjects(client);
   if (location.hash === "#editing-albums") showEditingTab("albums");
+  else if (location.hash === "#editing-projects") showEditingTab("projects");
   else if (location.hash === "#editing") showGroup("editing");
 
   render();
