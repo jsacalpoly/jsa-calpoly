@@ -50,6 +50,10 @@ type Row = {
   sort_order: number;
   status: "active" | "paused" | "removed";
   accent: Accent;
+  subtitle_jp: string | null;
+  eyebrow: string | null;
+  note: string | null;
+  tag: string | null;
   description: string;
   schedule: string | null;
   detail: string | null;
@@ -95,7 +99,7 @@ export async function getProjects({ edits = true } = {}): Promise<Project[]> {
       title: row.title,
       summary: row.description,
       blurb: row.description || undefined,
-      tag: entry?.data.tag,
+      tag: row.tag ?? undefined,
       schedule: row.schedule ?? undefined,
       detail: row.detail ?? undefined,
       leads: row.leads,
@@ -103,9 +107,9 @@ export async function getProjects({ edits = true } = {}): Promise<Project[]> {
       cta: row.cta_label ? { label: row.cta_label, href: row.cta_href ?? undefined } : undefined,
       homeOrder: entry?.data.homeOrder,
       jpTitle: entry?.data.jpTitle ?? false,
-      subtitleJp: entry?.data.subtitleJp,
-      eyebrow: entry?.data.eyebrow,
-      note: entry?.data.note,
+      subtitleJp: row.subtitle_jp ?? undefined,
+      eyebrow: row.eyebrow ?? undefined,
+      note: row.note ?? undefined,
       image,
       imageFocus: entry?.data.imageFocus,
       photoTilt: entry?.data.photoTilt ?? 0,

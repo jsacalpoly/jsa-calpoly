@@ -426,6 +426,10 @@ create table if not exists public.project_details (
   sort_order  integer not null default 0,
   status      text not null default 'active' check (status in ('active', 'paused', 'removed')),
   accent      text not null check (accent in ('coral', 'orange', 'pink', 'green')),
+  subtitle_jp text check (subtitle_jp is null or char_length(subtitle_jp) <= 40),  -- program: the Japanese title
+  eyebrow     text check (eyebrow is null or char_length(eyebrow) <= 60),  -- program: the small label above the title
+  note        text check (note is null or char_length(note) <= 80),  -- program: the handwritten line
+  tag         text check (tag is null or char_length(tag) <= 120),  -- major project: the headline in the popup
   description text not null default '' check (char_length(description) <= 1000),  -- on the card and in the popup
   schedule    text check (schedule is null or char_length(schedule) <= 120),
   detail      text check (detail is null or char_length(detail) <= 120),
