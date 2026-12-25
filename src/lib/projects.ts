@@ -54,6 +54,7 @@ type Row = {
   eyebrow: string | null;
   note: string | null;
   tag: string | null;
+  facts: { label: string; value: string }[] | null;
   description: string;
   schedule: string | null;
   detail: string | null;
@@ -103,7 +104,7 @@ export async function getProjects({ edits = true } = {}): Promise<Project[]> {
       schedule: row.schedule ?? undefined,
       detail: row.detail ?? undefined,
       leads: row.leads,
-      facts: entry?.data.facts ?? [],
+      facts: row.facts ?? [],
       cta: row.cta_label ? { label: row.cta_label, href: row.cta_href ?? undefined } : undefined,
       homeOrder: entry?.data.homeOrder,
       jpTitle: entry?.data.jpTitle ?? false,
