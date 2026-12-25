@@ -143,7 +143,9 @@ export function initProjects(client: SupabaseClient) {
         $("[data-order]", row).textContent = String(index + 1);
         $<HTMLImageElement>("[data-thumb]", row).src = project.photo;
         $("[data-title]", row).textContent = project.title;
-        $("[data-when]", row).textContent = project.schedule || "—";
+        const when = $("[data-when]", row);
+        when.textContent = project.schedule || "—";
+        when.classList.toggle("proj__when--none", !project.schedule);
         const status = $("[data-status]", row);
         status.textContent = project.status === "paused" ? "Paused" : "Active";
         status.dataset.state = project.status;
