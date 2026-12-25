@@ -2601,6 +2601,40 @@ const projects = await Promise.all(
 
     .field__pair {
       flex-direction: column;
+      align-items: stretch;
+    }
+
+    .field__pair > .field {
+      width: 100%;
+      min-width: 0;
+    }
+
+    /* The footer buttons stack: the main action on top, then Preview and Cancel side by side, then Delete. */
+    .drawer__foot {
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .drawer__foot .btn {
+      flex: 1 1 0;
+      justify-content: center;
+    }
+
+    .drawer__foot .btn--primary {
+      order: 1;
+      flex-basis: 100%;
+    }
+
+    .drawer__foot .btn:not(.btn--primary) {
+      order: 2;
+    }
+
+    .drawer__remove {
+      order: 3;
+      flex: 1 1 100%;
+      margin-right: 0;
+      padding: 8px 0 0;
+      text-align: center;
     }
 
     .tabs {
