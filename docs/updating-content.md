@@ -84,6 +84,10 @@ cta: # the popup button; leave out `href` to link the GroupMe
 Jseigakan is JSA’s movie night. It runs on some Thursdays, and the dates are posted on the GroupMe.
 ```
 
+**Editing projects without code.** Sign in as an admin and open **Admin → Editing → Projects**. Projects are grouped as Program, Major and Regular. Drag the handle to reorder inside a group (or focus it and press the up and down arrow keys). **Add project** and **Edit** open a side panel for the text, color, photo, leads, popup details, button and whether it shows on the home page. **Paused** keeps a project in the list but off the site; **Delete** takes it off the site for good. The files in `src/content/projects` stay as the starting point: an edit is saved as a row in the `project_details` table that sits on top of the file. Unlike the calendar, the Projects and home pages are built with these edits, so a save asks Cloudflare to rebuild and goes live in about a minute.
+
+**Setting up the projects table (one time).** In the Supabase **SQL Editor**, run section 17 of `supabase/schema.sql`. Until it is run, saving from the Projects tab fails, and the site is built from the files alone.
+
 To show a project on the home page, give it a `homeOrder`. A popup opens from the card and has its own link, like `/projects#jseigakan`.
 
 The weekend events and sports section is not a collection: it is written directly in `src/pages/projects.astro`, because it is about the whole club and nothing in it is clickable.

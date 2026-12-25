@@ -34,7 +34,7 @@ JSA is a community for students who love Japanese culture, food, language and fr
 
 ## Helping with the site
 
-You don't need to be a developer to keep the site current. Most yearly updates (board members, photo albums, projects and calendar events) need no page code: board members and projects are small data files, and photo albums and calendar events are edited on the admin page. See [Updating the content](docs/updating-content.md) and the [contributing steps](CONTRIBUTING.md).
+You don't need to be a developer to keep the site current. Most yearly updates (board members, photo albums, projects and calendar events) need no page code: board members are small data files, and photo albums, calendar events and projects are edited on the admin page. See [Updating the content](docs/updating-content.md) and the [contributing steps](CONTRIBUTING.md).
 
 ---
 
