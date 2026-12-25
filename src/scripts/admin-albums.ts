@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createPublisher, shrink, slugify } from "./admin-shared";
 
 // The Albums editor on the admin page. The albums themselves are written as files in the site; the rows in the
 // `album_details` table sit on top of them (a changed title, a new album, a hidden one), and the Google Photos
@@ -6,10 +7,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 // src/pages/admin.astro passes in the albums from the site files and holds the markup this fills in.
 
 const MAX_FEATURED = 5;
-
-// The address of the Supabase function that rebuilds the site (supabase/functions/publish-site). Supabase's editor
-// gives a function a random address, shown at the end of its URL in Edge Functions.
-const PUBLISH_FUNCTION = "smart-endpoint";
 
 type Album = {
   slug: string;
@@ -41,14 +38,6 @@ type Outcome = PromiseLike<{ error: { message: string } | null }>;
 
 const BUCKET = "album-covers";
 
-const slugify = (text: string) =>
-  text
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
-
 const formatDate = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", {
     month: "short",
@@ -56,19 +45,6 @@ const formatDate = (iso: string) =>
     year: "numeric",
     timeZone: "UTC",
   });
-
-// Shrinks a photo before it is uploaded, so a phone photo of several MB does not slow the Photos page down.
-const shrink = async (file: File): Promise<Blob> => {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1200 / bitmap.width);
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("no image"))), "image/jpeg", 0.85),
-  );
-};
 
 export function initAlbums(client: SupabaseClient) {
   const $ = <T extends HTMLElement>(selector: string, root: ParentNode = document) => root.querySelector<T>(selector)!;
@@ -91,37 +67,8 @@ export function initAlbums(client: SupabaseClient) {
   let filter: Filter = "all";
   let busy = false;
 
-  // ---------- Publishing ----------
-  // The Photos page is built from these edits, so after a change the site is rebuilt (the Supabase function
-  // publish-site asks Cloudflare to do it). Several quick edits share one rebuild.
-  const publishEl = $("[data-publish-status]");
-  let publishTimer: ReturnType<typeof setTimeout> | undefined;
-  let toastTimer: ReturnType<typeof setTimeout> | undefined;
-  // A small popup. "Publishing…" stays until the answer comes, then the popup goes away by itself.
-  const showPublish = (message: string, state: "working" | "ok" | "failed" = "ok") => {
-    clearTimeout(toastTimer);
-    publishEl.textContent = message;
-    publishEl.dataset.state = state;
-    publishEl.hidden = false;
-    if (state !== "working") toastTimer = setTimeout(() => (publishEl.hidden = true), state === "ok" ? 5000 : 9000);
-  };
-  const publishSoon = () => {
-    showPublish("Saved. Publishing the site…", "working");
-    clearTimeout(publishTimer);
-    publishTimer = setTimeout(async () => {
-      const { error } = await client.functions.invoke(PUBLISH_FUNCTION);
-      if (error) {
-        const body = error.context instanceof Response ? await error.context.text().catch(() => "") : "";
-        console.error("Publishing the site failed:", error.message, body);
-      }
-      if (error)
-        showPublish(
-          "Saved, but the site couldn’t be republished. It will update the next time the site is published.",
-          "failed",
-        );
-      else showPublish("Published. Live in about a minute.");
-    }, 4000);
-  };
+  // After a change the site is rebuilt so the Photos page picks it up.
+  const publishSoon = createPublisher(client, $("[data-publish-status]"));
 
   const coverUrl = (path: string) => client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 

@@ -1,10 +1,10 @@
 ---
-import type { CollectionEntry } from "astro:content";
+import type { Project } from "../lib/projects";
 import ProjectCard from "./ProjectCard.astro";
 import { accents } from "../utils/projects";
 
 interface Props {
-  entries: CollectionEntry<"projects">[];
+  entries: Project[];
   /** Which text goes on the paper: the one-line summary (home page) or the longer blurb (Projects page). */
   text?: "summary" | "blurb";
   /** Give each card a "Learn more" that opens its popup. */
@@ -18,15 +18,15 @@ const { entries, text = "summary", popups = false } = Astro.props;
   <div class="project-cards__row">
     {entries.map((entry) => (
       <ProjectCard
-        title={entry.data.title}
-        description={text === "blurb" ? (entry.data.blurb ?? entry.data.summary) : entry.data.summary}
-        image={entry.data.image}
-        color={accents[entry.data.accent].color}
-        jpTitle={entry.data.jpTitle}
-        photoTilt={entry.data.photoTilt}
-        paperTilt={entry.data.paperTilt}
-        offset={entry.data.offset}
-        focus={entry.data.imageFocus}
+        title={entry.title}
+        description={text === "blurb" ? (entry.blurb ?? entry.summary) : entry.summary}
+        image={entry.image}
+        color={accents[entry.accent].color}
+        jpTitle={entry.jpTitle}
+        photoTilt={entry.photoTilt}
+        paperTilt={entry.paperTilt}
+        offset={entry.offset}
+        focus={entry.imageFocus}
         popup={popups ? entry.id : undefined}
       />
     ))}

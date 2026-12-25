@@ -10,7 +10,7 @@
 │   │   ├── boards/          # One file per board year
 │   │   ├── eras/            # One file per past board era
 │   │   ├── events/          # One file per photo gallery album
-│   │   └── projects/        # One file per project, shown on /projects (and some on the home page)
+│   │   └── projects/        # One file per project, shown on /projects (and some on the home page); edits from /admin sit on top
 │   ├── data/                # Small shared lists (navigation links, contact details)
 │   ├── layouts/
 │   │   └── BaseLayout.astro # Shared <head>, header and footer

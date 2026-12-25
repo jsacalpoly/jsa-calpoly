@@ -1,21 +1,22 @@
 ---
-import { render, type CollectionEntry } from "astro:content";
+import { projectBody, type Project } from "../lib/projects";
 import TapedPhoto from "./TapedPhoto.astro";
 import { groupmeHref } from "../data/contact";
 import { accents, leadNames } from "../utils/projects";
 
 interface Props {
-  entry: CollectionEntry<"projects">;
+  entry: Project;
   /** Rotation of the taped photo, in degrees. */
   tilt?: number;
 }
 
 const { entry, tilt = -2 } = Astro.props;
-const { title, subtitleJp, type, image, imageFocus, accent, schedule, leads, facts, cta } = entry.data;
-const { Content } = await render(entry);
+const { title, subtitleJp, type, image, imageFocus, accent, schedule, leads, facts, cta } = entry;
+const { Content, text } = await projectBody(entry);
+const paragraphs = (text ?? "").split(/\n\s*\n/).filter((part) => part.trim());
 
 // The highlighted line at the top: the schedule for a regular project, "Major project" for a major one.
-const tag = entry.data.tag ?? schedule ?? (type === "major" ? "Major project · open to everyone" : undefined);
+const tag = entry.tag ?? schedule ?? (type === "major" ? "Major project · open to everyone" : undefined);
 const href = cta ? (cta.href ?? groupmeHref) : undefined;
 ---
 
@@ -43,7 +44,7 @@ const href = cta ? (cta.href ?? groupmeHref) : undefined;
     </div>
     <div class="project-dialog__body">
       <h2 class="project-dialog__title" id={`${entry.id}-title`}>
-        <span class:list={{ "is-jp": entry.data.jpTitle }}>{title}</span>
+        <span class:list={{ "is-jp": entry.jpTitle }}>{title}</span>
         {subtitleJp && (
           <span class="project-dialog__jp" lang="ja">
             {subtitleJp}
@@ -52,9 +53,7 @@ const href = cta ? (cta.href ?? groupmeHref) : undefined;
         {leads.length > 0 && <span class="project-dialog__lead">led by {leadNames(leads)}</span>}
       </h2>
       {tag && <p class="project-dialog__tag">{tag}</p>}
-      <div class="project-dialog__text">
-        <Content />
-      </div>
+      <div class="project-dialog__text">{Content ? <Content /> : paragraphs.map((part) => <p>{part}</p>)}</div>
       {facts.length > 0 && (
         <dl class="project-dialog__facts">
           {facts.map((fact) => (

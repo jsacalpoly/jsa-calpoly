@@ -1,5 +1,5 @@
 ---
-import { getCollection } from "astro:content";
+import { getCollection, type CollectionEntry } from "astro:content";
 import { getImage } from "astro:assets";
 import BaseLayout from "../layouts/BaseLayout.astro";
 
@@ -33,6 +33,50 @@ const albums = await Promise.all(
       cover: (await getImage({ src: event.data.cover, width: 112, height: 84, format: "webp" })).src,
       coverLarge: (await getImage({ src: event.data.cover, width: 480, height: 320, format: "webp" })).src,
     })),
+);
+
+// Projects whose files leave some fields blank start the editor with meaningful text instead of empty boxes. It only
+// reaches the site if the project is saved, and every line can be changed or removed.
+type ProjectData = CollectionEntry<"projects">["data"];
+const leadsOf = (data: ProjectData) => {
+  if (data.leads.length > 0 || data.type !== "major") return data.leads;
+  const contact = data.facts.find((fact) => fact.label.toUpperCase() === "CONTACT");
+  return contact ? [contact.value] : [];
+};
+const factsOf = (data: ProjectData) => {
+  if (data.facts.length > 0 || data.type !== "regular") return data.facts;
+  return [
+    { label: "WHEN", value: data.schedule ?? "" },
+    { label: "WHERE", value: data.detail ?? "" },
+    { label: "LED BY", value: data.leads.join(" & ") },
+  ].filter((fact) => fact.value);
+};
+
+// Every project the site has, from the site files. src/scripts/admin-projects.ts puts the edits from the
+// `project_details` table on top of these.
+const projects = await Promise.all(
+  (await getCollection("projects")).map(async (entry) => ({
+    slug: entry.id,
+    title: entry.data.title,
+    type: entry.data.type,
+    order: entry.data.order,
+    status: entry.data.status,
+    accent: entry.data.accent,
+    subtitleJp: entry.data.subtitleJp ?? "",
+    eyebrow: entry.data.eyebrow ?? "",
+    note: entry.data.note ?? "",
+    // The popup shows this line even when the file does not set it, so the editor starts from what is shown.
+    tag: entry.data.tag ?? (entry.data.type === "major" ? "Major project · open to everyone" : ""),
+    facts: factsOf(entry.data),
+    description: (entry.body ?? "").trim(),
+    schedule: entry.data.schedule ?? "",
+    detail: entry.data.detail ?? "",
+    leads: leadsOf(entry.data),
+    ctaLabel: entry.data.cta?.label ?? "Join the GroupMe",
+    ctaHref: entry.data.cta?.href ?? "",
+    photo: (await getImage({ src: entry.data.image, width: 80, height: 80, format: "webp" })).src,
+    photoLarge: (await getImage({ src: entry.data.image, width: 480, height: 320, format: "webp" })).src,
+  })),
 );
 ---
 
@@ -128,7 +172,7 @@ const albums = await Promise.all(
           <p class="note">Approving lets someone open every album. You can change this later in Members.</p>
         </div>
 
-        <!-- Editing: the calendar and the photo albums. Projects joins here later. -->
+        <!-- Editing: the calendar, the photo albums and the projects. -->
         <div data-group-panel="editing" hidden>
           <nav class="tabs" aria-label="Editing">
             <button class="tab" type="button" aria-current="true" data-etab="calendar">
@@ -136,6 +180,9 @@ const albums = await Promise.all(
             </button>
             <button class="tab" type="button" aria-current="false" data-etab="albums">
               Albums
+            </button>
+            <button class="tab" type="button" aria-current="false" data-etab="projects">
+              Projects
             </button>
           </nav>
 
@@ -490,6 +537,320 @@ const albums = await Promise.all(
               </form>
             </aside>
           </div>
+          <!-- Projects -->
+          <div data-etab-panel="projects" hidden>
+            <section class="panel" data-proj-panel>
+              <header class="panel__head">
+                <div>
+                  <h2 class="panel__title">Projects</h2>
+                  <p class="panel__desc">Shown on the Projects page</p>
+                </div>
+                <div class="tools">
+                  <button class="btn btn--primary" type="button" data-proj-add>
+                    + Add project
+                  </button>
+                </div>
+              </header>
+
+              <div class="proj proj--head" aria-hidden="true">
+                <span>Order</span>
+                <span>Project</span>
+                <span>When</span>
+                <span>Status</span>
+                <span></span>
+              </div>
+              <ul class="rows" data-proj-rows></ul>
+              <p class="empty" data-proj-empty hidden>
+                No projects yet. Add one to get started.
+              </p>
+
+              <footer class="panel__foot">
+                <span data-proj-count></span>
+              </footer>
+            </section>
+
+            <p class="note note--center">
+              Drag the handle to reorder within a group. Paused projects are hidden from the site. Edits go live about a
+              minute after you save. The home page is not changed here.
+            </p>
+            <p class="toast" data-proj-publish role="status" hidden></p>
+
+            <div class="drawer-backdrop" data-proj-backdrop hidden></div>
+            <aside
+              class="drawer"
+              data-proj-drawer
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="project-drawer-heading"
+              hidden
+            >
+              <form class="drawer__form" data-proj-form novalidate>
+                <header class="drawer__head">
+                  <h2 class="drawer__heading" id="project-drawer-heading" data-proj-heading>
+                    Edit project
+                  </h2>
+                  <button class="drawer__close" type="button" data-proj-close aria-label="Close">
+                    ×
+                  </button>
+                </header>
+
+                <div class="drawer__body">
+                  <div class="field" data-p-typepick hidden>
+                    <span class="field__label">What kind of project?</span>
+                    <div class="seg" role="group" aria-label="Type">
+                      <button class="seg__btn" type="button" data-p-type="major" aria-current="false">
+                        Major
+                      </button>
+                      <button class="seg__btn" type="button" data-p-type="regular" aria-current="true">
+                        Regular
+                      </button>
+                      <button class="seg__btn" type="button" data-p-type="program" aria-current="false">
+                        Program
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="field__pair">
+                    <label class="field">
+                      <span class="field__label">Title</span>
+                      <textarea
+                        class="field__input field__input--grow"
+                        rows="1"
+                        maxlength="120"
+                        data-grow
+                        data-p-title
+                      ></textarea>
+                    </label>
+                    <label class="field" data-for="program">
+                      <span class="field__label">Japanese title</span>
+                      <textarea
+                        class="field__input field__input--grow"
+                        rows="1"
+                        maxlength="40"
+                        data-grow
+                        data-p-title-jp
+                      ></textarea>
+                    </label>
+                  </div>
+
+                  <label class="field" data-for="program">
+                    <span class="field__label">Small label above the title</span>
+                    <textarea
+                      class="field__input field__input--grow"
+                      rows="1"
+                      maxlength="60"
+                      data-grow
+                      data-p-eyebrow
+                    ></textarea>
+                  </label>
+
+                  <div class="slot" data-slot="card-description"></div>
+
+                  <label class="field" data-for="program">
+                    <span class="field__label">Handwritten line</span>
+                    <textarea
+                      class="field__input field__input--grow"
+                      rows="1"
+                      maxlength="80"
+                      data-grow
+                      data-p-note
+                    ></textarea>
+                  </label>
+
+                  <div class="field__pair" data-for="regular">
+                    <label class="field">
+                      <span class="field__label">When</span>
+                      <textarea
+                        class="field__input field__input--grow"
+                        rows="1"
+                        maxlength="120"
+                        data-grow
+                        data-p-schedule
+                      ></textarea>
+                    </label>
+                    <label class="field">
+                      <span class="field__label">Where / how</span>
+                      <textarea
+                        class="field__input field__input--grow"
+                        rows="1"
+                        maxlength="120"
+                        data-grow
+                        data-p-detail
+                      ></textarea>
+                    </label>
+                  </div>
+                  <div class="slot" data-slot="card-leads"></div>
+
+                  <div class="field" data-for="major regular">
+                    <span class="field__label">Color</span>
+                    <div class="swatches" role="group" aria-label="Color">
+                      <button class="swatch" type="button" data-p-accent="coral" aria-pressed="false">
+                        Coral
+                      </button>
+                      <button class="swatch" type="button" data-p-accent="orange" aria-pressed="false">
+                        Orange
+                      </button>
+                      <button class="swatch" type="button" data-p-accent="pink" aria-pressed="false">
+                        Pink
+                      </button>
+                      <button class="swatch" type="button" data-p-accent="green" aria-pressed="false">
+                        Green
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <span class="field__label">Photo</span>
+                    <div class="cover">
+                      <img class="cover__img" alt="" data-p-photo-preview />
+                      <div class="cover__side">
+                        <label class="btn cover__btn">
+                          <span data-p-photo-label>Replace photo</span>
+                          <input
+                            class="sr-only"
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            data-p-photo-file
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="switch-row">
+                    <button
+                      class="switch"
+                      type="button"
+                      role="switch"
+                      aria-checked="true"
+                      data-p-active
+                      aria-label="Show on the Projects page"
+                    ></button>
+                    <div>
+                      <p class="switch-row__label">Show on the Projects page</p>
+                      <p class="field__hint">Turn off to hide it from the site.</p>
+                    </div>
+                  </div>
+
+                  <details class="more">
+                    <summary class="more__summary">More for the popup (optional)</summary>
+                    <div class="more__body">
+                      <label class="field" data-for="major program">
+                        <span class="field__label">Headline</span>
+                        <textarea
+                          class="field__input field__input--grow"
+                          rows="1"
+                          maxlength="120"
+                          data-grow
+                          placeholder="The highlighted line at the top"
+                          data-p-tag
+                        ></textarea>
+                      </label>
+                      <div class="slot" data-slot="popup-leads"></div>
+                      <div class="field">
+                        <span class="field__label">Detail rows</span>
+                        <div class="facts" data-p-facts></div>
+                        <button class="btn facts__add" type="button" data-p-fact-add>
+                          + Add a row
+                        </button>
+                      </div>
+                      <div class="field">
+                        <div class="switch-row">
+                          <button
+                            class="switch"
+                            type="button"
+                            role="switch"
+                            aria-checked="false"
+                            data-p-cta-on
+                            aria-label="Show a button"
+                          ></button>
+                          <p class="switch-row__label">Show a button at the bottom</p>
+                        </div>
+                        <div class="cta" data-p-cta-fields hidden>
+                          <label class="field">
+                            <span class="field__label">Button text</span>
+                            <textarea
+                              class="field__input field__input--grow"
+                              rows="1"
+                              maxlength="60"
+                              data-grow
+                              data-p-cta-label
+                            ></textarea>
+                          </label>
+                          <div class="field">
+                            <span class="field__label">The button opens</span>
+                            <div class="seg" role="group" aria-label="The button opens">
+                              <button class="seg__btn" type="button" data-p-cta-to="groupme" aria-current="true">
+                                The GroupMe
+                              </button>
+                              <button class="seg__btn" type="button" data-p-cta-to="link" aria-current="false">
+                                Another link
+                              </button>
+                            </div>
+                          </div>
+                          <label class="field" data-p-cta-url hidden>
+                            <span class="field__label">Link</span>
+                            <input
+                              class="field__input"
+                              type="url"
+                              placeholder="https://"
+                              autocomplete="off"
+                              data-p-cta-href
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+                  </details>
+
+                  <!-- Moved by the script into the form depending on the kind of project -->
+                  <div class="slot" hidden>
+                    <label class="field" data-p-description-field>
+                      <span class="field__label">Description</span>
+                      <textarea
+                        class="field__input field__input--area"
+                        rows="4"
+                        maxlength="1000"
+                        data-p-description
+                        data-grow
+                      ></textarea>
+                    </label>
+                    <div class="field" data-p-leads-field data-for="major regular">
+                      <span class="field__label">Leads</span>
+                      <div class="leads" data-p-leads>
+                        <input
+                          class="leads__add"
+                          type="text"
+                          maxlength="40"
+                          placeholder="+ Add a name"
+                          autocomplete="off"
+                          aria-label="Add a lead"
+                          data-p-lead-input
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <p class="drawer__error" role="alert" data-p-error hidden></p>
+                </div>
+
+                <footer class="drawer__foot">
+                  <button class="drawer__remove" type="button" data-p-remove>
+                    Delete project
+                  </button>
+                  <button class="btn" type="button" data-p-preview-open>
+                    Preview
+                  </button>
+                  <button class="btn" type="button" data-proj-close>
+                    Cancel
+                  </button>
+                  <button class="btn btn--primary" type="submit">
+                    Save changes
+                  </button>
+                </footer>
+              </form>
+            </aside>
+          </div>
         </div>
 
         <p class="error" role="alert" data-error hidden></p>
@@ -497,6 +858,7 @@ const albums = await Promise.all(
     </div>
 
     <script is:inline type="application/json" id="album-data" set:html={JSON.stringify(albums)} />
+    <script is:inline type="application/json" id="project-data" set:html={JSON.stringify(projects)} />
     <!-- Copied by the script for every album in the list -->
     <template data-album-template>
       <li class="album" data-album>
@@ -517,6 +879,85 @@ const albums = await Promise.all(
           </button>
         </span>
       </li>
+    </template>
+
+    <!-- Copied by the script for every project in the list, and for the group headings -->
+    <template data-proj-template>
+      <li class="proj" draggable="false" data-proj>
+        <span class="proj__order">
+          <button class="proj__handle" type="button" data-handle aria-label="Drag to reorder">
+            ⠿
+          </button>
+          <span data-order></span>
+        </span>
+        <button class="proj__title" type="button" data-open>
+          <img class="proj__thumb" alt="" width="40" height="40" data-thumb />
+          <span data-title></span>
+        </button>
+        <span class="proj__when" data-when></span>
+        <span class="proj__status">
+          <span class="badge" data-status></span>
+        </span>
+        <span class="album__actions">
+          <button class="linklike" type="button" data-edit>
+            Edit
+          </button>
+          <button class="linklike linklike--danger" type="button" data-delete>
+            Delete
+          </button>
+        </span>
+      </li>
+    </template>
+    <template data-proj-group-template>
+      <li class="proj__group"></li>
+    </template>
+    <!-- A rough picture of the card and the popup, filled in from the open form by src/scripts/admin-projects.ts -->
+    <div class="pv" data-pv hidden>
+      <div class="pv__panel" role="dialog" aria-modal="true" aria-label="Preview">
+        <div class="pv__head">
+          <h2 class="pv__title">Preview</h2>
+          <button class="pv__close" type="button" data-pv-close aria-label="Close the preview">
+            ×
+          </button>
+        </div>
+        <p class="pv__note">Roughly how it will look. Nothing is saved until you press Save changes.</p>
+        <div data-pv-body></div>
+      </div>
+    </div>
+
+    <template data-fact-template>
+      <div class="fact">
+        <textarea
+          class="field__input field__input--grow"
+          rows="1"
+          maxlength="24"
+          placeholder="Label"
+          aria-label="Label"
+          data-grow
+          data-fact-label
+        ></textarea>
+        <textarea
+          class="field__input field__input--grow"
+          rows="1"
+          maxlength="120"
+          placeholder="Value"
+          aria-label="Value"
+          data-grow
+          data-fact-value
+        ></textarea>
+        <button class="fact__remove" type="button" data-fact-remove aria-label="Remove this row">
+          ×
+        </button>
+      </div>
+    </template>
+
+    <template data-lead-template>
+      <span class="leads__chip">
+        <span data-name></span>
+        <button type="button" data-remove aria-label="Remove">
+          ×
+        </button>
+      </span>
     </template>
 
     <!-- Copied by the script for every calendar event in the list -->
@@ -1601,6 +2042,68 @@ const albums = await Promise.all(
     outline: none;
   }
 
+  .field__input--grow {
+    min-height: 44px;
+    overflow: hidden;
+    resize: none;
+    line-height: 1.4;
+  }
+
+  .more {
+    border-top: 1px solid #e5e5e5;
+    padding-top: 4px;
+  }
+
+  .more__summary {
+    padding: 12px 0;
+    font-weight: var(--weight-medium);
+    cursor: pointer;
+  }
+
+  .more__body {
+    display: grid;
+    gap: 20px;
+    padding-bottom: 8px;
+  }
+
+  .cta {
+    display: grid;
+    gap: 16px;
+    margin-top: 12px;
+  }
+
+  .cta[hidden],
+  .cta [hidden] {
+    display: none;
+  }
+
+  .facts {
+    display: grid;
+    gap: 8px;
+  }
+
+  .fact {
+    display: grid;
+    grid-template-columns: 130px 1fr auto;
+    gap: 8px;
+    align-items: start;
+  }
+
+  .fact__remove {
+    padding: 8px 6px;
+    border: 0;
+    background: none;
+    color: var(--color-muted);
+    font: inherit;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .facts__add {
+    align-self: flex-start;
+  }
+
   .field__input--area {
     min-height: 104px;
     resize: vertical;
@@ -1691,6 +2194,244 @@ const albums = await Promise.all(
     font-size: 14px;
     font-weight: var(--weight-medium);
     cursor: pointer;
+  }
+
+  /* ---------- Projects ---------- */
+  .slot {
+    display: contents;
+  }
+
+  .seg__btn[hidden] {
+    display: none;
+  }
+
+  .slot[hidden] {
+    display: none;
+  }
+
+  [data-for][hidden] {
+    display: none;
+  }
+
+  .proj {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1.8fr) minmax(0, 1.4fr) 100px 130px;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 28px;
+    border-bottom: 1px solid var(--color-divider);
+  }
+
+  .proj--head {
+    padding-block: 12px;
+    border-top: 1px solid var(--color-divider);
+    background: #f7f7f7;
+    color: var(--color-muted);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .proj__group {
+    padding: 8px 28px;
+    border-bottom: 1px solid var(--color-divider);
+    background: #f1f1f1;
+    color: var(--color-ink);
+    font-size: 13px;
+    font-weight: var(--weight-medium);
+    list-style: none;
+  }
+
+  .proj__order {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    color: var(--color-muted);
+    font-size: 13px;
+  }
+
+  .proj__handle {
+    padding: 2px 0;
+    border: 0;
+    background: none;
+    color: var(--color-muted);
+    font: inherit;
+    line-height: 1;
+    cursor: grab;
+  }
+
+  .proj__title {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 15px;
+    font-weight: var(--weight-medium);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .proj__title:hover {
+    color: var(--color-maroon);
+  }
+
+  .proj__thumb {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 4px;
+    background: #eee;
+    object-fit: cover;
+  }
+
+  .proj__when {
+    color: var(--color-text-soft);
+    font-size: 13px;
+  }
+
+  .proj--paused > :not(.album__actions) {
+    opacity: 0.55;
+  }
+
+  .proj--dragging {
+    opacity: 0.4;
+  }
+
+  .proj--over {
+    box-shadow: inset 0 2px 0 var(--color-green);
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #dcebdf;
+    color: #2f6b45;
+    font-size: 12px;
+    font-weight: var(--weight-medium);
+    line-height: 20px;
+  }
+
+  .badge[data-state="paused"] {
+    background: #fbefd2;
+    color: #8a6414;
+  }
+
+  .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .swatch {
+    padding: 4px 12px;
+    border: 2px solid transparent;
+    border-radius: 6px;
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: var(--weight-medium);
+    cursor: pointer;
+  }
+
+  .swatch[data-p-accent="coral"] {
+    background: var(--color-coral);
+  }
+
+  .swatch[data-p-accent="orange"] {
+    background: var(--color-orange);
+  }
+
+  .swatch[data-p-accent="pink"] {
+    background: var(--color-pink);
+  }
+
+  .swatch[data-p-accent="green"] {
+    background: var(--color-green);
+    color: var(--color-white);
+  }
+
+  .swatch[aria-pressed="true"] {
+    border-color: var(--color-ink);
+  }
+
+  .leads {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .leads__chip {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    padding: 4px 6px 4px 12px;
+    border-radius: 999px;
+    background: #f0f0f0;
+    font-size: 13px;
+  }
+
+  .leads__chip button {
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    color: var(--color-muted);
+    font: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .leads__add {
+    width: 130px;
+    padding: 5px 12px;
+    border: 1px dashed #c9c9c9;
+    border-radius: 999px;
+    background: none;
+    font: inherit;
+    font-size: 13px;
+  }
+
+  @media (max-width: 768px) {
+    .proj--head {
+      display: none;
+    }
+
+    .proj__group {
+      padding: 8px 14px;
+    }
+
+    .proj {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 6px 12px;
+      padding: 12px 14px;
+    }
+
+    .proj__order {
+      grid-column: 2;
+      grid-row: 1;
+      justify-self: end;
+    }
+
+    .proj__title {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .proj__when,
+    .proj__status {
+      grid-column: 1 / -1;
+    }
+
+    .proj .album__actions {
+      grid-column: 1 / -1;
+    }
   }
 
   /* ---------- Phone, from the mobile Figma frame ---------- */
@@ -1984,6 +2725,221 @@ const albums = await Promise.all(
     .note {
       margin-top: 16px;
       font-size: 12px;
+    }
+  }
+</style>
+
+<!-- Global, because the preview is built by the script and Astro’s scoped styles do not reach it -->
+<style is:global>
+  .pv {
+    position: fixed;
+    inset: 0;
+    z-index: 130;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgba(24, 24, 24, 0.6);
+  }
+
+  .pv[hidden] {
+    display: none;
+  }
+
+  .pv__panel {
+    width: min(860px, 100%);
+    max-height: 100%;
+    padding: 20px 24px 28px;
+    border-radius: 12px;
+    background: var(--color-white);
+    overflow-y: auto;
+  }
+
+  .pv__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .pv__title {
+    font-size: 22px;
+    font-weight: var(--weight-semibold);
+  }
+
+  .pv__close {
+    border: 0;
+    background: none;
+    font-size: 30px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .pv__note {
+    margin: 4px 0 16px;
+    color: var(--color-muted);
+    font-size: 13px;
+  }
+
+  .pv__label {
+    margin: 18px 0 8px;
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: var(--weight-bold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .pv__scope[data-accent="coral"] {
+    --accent: var(--color-coral);
+    --on-accent: var(--color-ink);
+  }
+
+  .pv__scope[data-accent="orange"] {
+    --accent: var(--color-orange);
+    --on-accent: var(--color-ink);
+  }
+
+  .pv__scope[data-accent="pink"] {
+    --accent: var(--color-pink);
+    --on-accent: var(--color-ink);
+  }
+
+  .pv__scope[data-accent="green"] {
+    --accent: var(--color-green);
+    --on-accent: var(--color-white);
+  }
+
+  .pv__card {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    max-width: 520px;
+    padding: 14px;
+    border-radius: 4px;
+    background: var(--color-peach);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+  }
+
+  .pv__card img {
+    flex: none;
+    width: 130px;
+    height: 104px;
+    border: 8px solid var(--color-white);
+    border-bottom-width: 22px;
+    object-fit: cover;
+  }
+
+  .pv__paper {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+    padding: 32px;
+    border-radius: 3px;
+    background: var(--color-peach);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  }
+
+  .pv__paper img {
+    flex: none;
+    width: 230px;
+    height: 184px;
+    border: 12px solid var(--color-white);
+    border-bottom-width: 36px;
+    object-fit: cover;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  }
+
+  .pv__body {
+    display: grid;
+    gap: 10px;
+    justify-items: start;
+    min-width: 0;
+  }
+
+  .pv__name {
+    font-size: 30px;
+    font-weight: var(--weight-semibold);
+    line-height: 1.2;
+  }
+
+  .pv__card .pv__name {
+    font-size: 20px;
+  }
+
+  .pv__jp,
+  .pv__lead {
+    margin-left: 10px;
+    font-size: 18px;
+  }
+
+  .pv__lead {
+    color: var(--color-red);
+    font-family: var(--font-hand);
+    font-size: 22px;
+  }
+
+  .pv__tag {
+    padding: 2px 8px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: var(--weight-bold);
+    text-transform: uppercase;
+  }
+
+  .pv__text {
+    display: grid;
+    gap: 8px;
+    color: var(--color-text-soft);
+    font-size: 15px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+
+  .pv__text p {
+    margin: 0;
+  }
+
+  .pv__facts {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    gap: 6px 12px;
+    margin: 0;
+    font-size: 14px;
+  }
+
+  .pv__facts dt {
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: var(--weight-bold);
+  }
+
+  .pv__facts dd {
+    margin: 0;
+    font-weight: var(--weight-semibold);
+  }
+
+  .pv__cta {
+    padding: 11px 24px;
+    border-radius: 999px;
+    background: var(--color-coral);
+    color: var(--color-white);
+    font-size: 14px;
+    font-weight: var(--weight-bold);
+  }
+
+  .pv__note-hand {
+    color: var(--color-red);
+    font-family: var(--font-hand);
+    font-size: 20px;
+  }
+
+  @media (max-width: 640px) {
+    .pv__paper {
+      flex-direction: column;
+      padding: 20px;
     }
   }
 </style>

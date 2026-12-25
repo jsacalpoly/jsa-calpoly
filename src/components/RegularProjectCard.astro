@@ -7,7 +7,7 @@ interface Props {
   /** The project's slug; "Learn more" opens its popup. */
   slug: string;
   title: string;
-  image: ImageMetadata;
+  image: ImageMetadata | string;
   accent: Accent;
   /** When it meets, shown in the colored tag. */
   schedule?: string;
@@ -31,16 +31,20 @@ const line = [detail, leads.length ? `Led by ${leadNames(leads)}` : ""].filter(B
 >
   <div class="regular__photo" aria-hidden="true">
     <span class="regular__tape"></span>
-    <Image
-      src={image}
-      alt=""
-      width={248}
-      height={248}
-      widths={[124, 248]}
-      sizes="124px"
-      quality={80}
-      style={`object-position: ${focus};`}
-    />
+    {typeof image === "string" ? (
+      <img src={image} alt="" loading="lazy" style={`object-position: ${focus};`} />
+    ) : (
+      <Image
+        src={image}
+        alt=""
+        width={248}
+        height={248}
+        widths={[124, 248]}
+        sizes="124px"
+        quality={80}
+        style={`object-position: ${focus};`}
+      />
+    )}
   </div>
   <div class="regular__text">
     <h3 class="regular__title">{title}</h3>

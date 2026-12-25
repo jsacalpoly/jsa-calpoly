@@ -1,5 +1,4 @@
 ---
-import { getCollection } from "astro:content";
 import { Image } from "astro:assets";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import PageBanner from "../components/PageBanner.astro";
@@ -7,6 +6,7 @@ import BigLittleFeature from "../components/BigLittleFeature.astro";
 import ProjectCards from "../components/ProjectCards.astro";
 import RegularProjectCard from "../components/RegularProjectCard.astro";
 import ProjectDialog from "../components/ProjectDialog.astro";
+import { activeOf, getProjects } from "../lib/projects";
 import { email, groupmeHref, instagramHref } from "../data/contact";
 
 import camping from "../assets/events/camping-lopez-lake-2026.jpg";
@@ -14,13 +14,12 @@ import soubetsukai from "../assets/events/soubetsukai-2026.jpg";
 import pismo from "../assets/events/pismo-2026.jpg";
 import volleyball from "../assets/projects/volleyball.jpg";
 
-// Paused projects stay in the collection but are left off the page.
-const all = (await getCollection("projects"))
-  .filter((entry) => entry.data.status === "active")
-  .sort((a, b) => a.data.order - b.data.order);
-const program = all.find((entry) => entry.data.type === "program");
-const major = all.filter((entry) => entry.data.type === "major");
-const regular = all.filter((entry) => entry.data.type === "regular");
+// Paused projects stay in the list but are left off the page.
+const projects = await getProjects();
+const program = activeOf(projects, "program")[0];
+const major = activeOf(projects, "major");
+const regular = activeOf(projects, "regular");
+const all = [...(program ? [program] : []), ...major, ...regular];
 
 // Weekend events and sports are not projects: they are hosted by the whole club, so they are written here
 // instead of in the projects collection, and nothing in that section is clickable.
@@ -43,14 +42,14 @@ const weekendPhotos = [
   {program && (
     <BigLittleFeature
       slug={program.id}
-      title={program.data.title}
-      subtitleJp={program.data.subtitleJp}
-      eyebrow={program.data.eyebrow}
-      note={program.data.note}
-      description={program.data.blurb ?? program.data.summary}
-      image={program.data.image}
-      focus={program.data.imageFocus}
-      tilt={program.data.photoTilt}
+      title={program.title}
+      subtitleJp={program.subtitleJp}
+      eyebrow={program.eyebrow}
+      note={program.note}
+      description={program.blurb ?? program.summary}
+      image={program.image}
+      focus={program.imageFocus}
+      tilt={program.photoTilt}
     />
   )}
 
@@ -80,13 +79,13 @@ const weekendPhotos = [
       {regular.map((entry, index) => (
         <RegularProjectCard
           slug={entry.id}
-          title={entry.data.title}
-          image={entry.data.image}
-          accent={entry.data.accent}
-          schedule={entry.data.schedule}
-          detail={entry.data.detail}
-          leads={entry.data.leads}
-          focus={entry.data.imageFocus}
+          title={entry.title}
+          image={entry.image}
+          accent={entry.accent}
+          schedule={entry.schedule}
+          detail={entry.detail}
+          leads={entry.leads}
+          focus={entry.imageFocus}
           tilt={index % 2 === 0 ? -2 : 1.6}
         />
       ))}
@@ -186,7 +185,7 @@ const weekendPhotos = [
   </section>
 
   {all.map((entry) => (
-    <ProjectDialog entry={entry} tilt={entry.data.type === "regular" ? 1.6 : -2} />
+    <ProjectDialog entry={entry} tilt={entry.type === "regular" ? 1.6 : -2} />
   ))}
 </BaseLayout>
 
