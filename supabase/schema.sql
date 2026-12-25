@@ -410,3 +410,87 @@ update public.calendar_events set start_time = '17:30', end_time = '19:30', time
 -- back later without typing it in again. Run this once after section 15.
 
 alter table public.calendar_events add column if not exists hidden boolean not null default false;
+
+-- 17. Projects, edited from the admin page -------------------------------------
+-- The projects are written as files in src/content/projects, and these rows sit on top of them, like the album
+-- details in section 13: an admin can change a project's text, color, photo, order and home page spot, add a new one,
+-- pause one, or remove one. Anything not in this table stays as the site file has it. Details are public (the Projects
+-- and home pages show them); the pages read this table when the site is built, and the admin page asks for a rebuild
+-- after every save.
+--   status  paused = kept here but left off the site; removed = a project from a site file that was deleted
+
+create table if not exists public.project_details (
+  slug        text primary key check (slug ~ '^[a-z0-9-]{1,80}$'),
+  title       text not null check (char_length(title) between 1 and 120),
+  type        text not null check (type in ('program', 'major', 'regular')),
+  sort_order  integer not null default 0,
+  status      text not null default 'active' check (status in ('active', 'paused', 'removed')),
+  accent      text not null check (accent in ('coral', 'orange', 'pink', 'green')),
+  summary     text not null default '' check (char_length(summary) <= 300),
+  description text not null default '' check (char_length(description) <= 2000),
+  tag         text check (tag is null or char_length(tag) <= 120),
+  schedule    text check (schedule is null or char_length(schedule) <= 120),
+  detail      text check (detail is null or char_length(detail) <= 120),
+  leads       text[] not null default '{}' check (cardinality(leads) <= 10),
+  facts       jsonb not null default '[]' check (jsonb_typeof(facts) = 'array' and jsonb_array_length(facts) <= 10),
+  cta_label   text check (cta_label is null or char_length(cta_label) <= 60),
+  cta_href    text check (cta_href is null or cta_href ~* '^https://'),
+  home_order  integer check (home_order is null or home_order >= 1),
+  photo_path  text check (photo_path is null or char_length(photo_path) <= 200),  -- file in the project-photos bucket
+  updated_at  timestamptz not null default now()
+);
+
+alter table public.project_details enable row level security;
+
+drop policy if exists "Anyone can read project details" on public.project_details;
+create policy "Anyone can read project details"
+  on public.project_details for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Admins add project details" on public.project_details;
+create policy "Admins add project details"
+  on public.project_details for insert
+  to authenticated
+  with check (public.is_admin());
+
+drop policy if exists "Admins change project details" on public.project_details;
+create policy "Admins change project details"
+  on public.project_details for update
+  to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+drop policy if exists "Admins remove project details" on public.project_details;
+create policy "Admins remove project details"
+  on public.project_details for delete
+  to authenticated
+  using (public.is_admin());
+
+grant select on public.project_details to anon, authenticated;
+grant insert, update, delete on public.project_details to authenticated;
+
+-- Project photos live in a public bucket (anyone can see one, only admins can upload or remove one).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('project-photos', 'project-photos', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update
+  set public = true, file_size_limit = 5242880, allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
+
+drop policy if exists "Admins upload project photos" on storage.objects;
+create policy "Admins upload project photos"
+  on storage.objects for insert
+  to authenticated
+  with check (bucket_id = 'project-photos' and public.is_admin());
+
+drop policy if exists "Admins replace project photos" on storage.objects;
+create policy "Admins replace project photos"
+  on storage.objects for update
+  to authenticated
+  using (bucket_id = 'project-photos' and public.is_admin())
+  with check (bucket_id = 'project-photos' and public.is_admin());
+
+drop policy if exists "Admins remove project photos" on storage.objects;
+create policy "Admins remove project photos"
+  on storage.objects for delete
+  to authenticated
+  using (bucket_id = 'project-photos' and public.is_admin());

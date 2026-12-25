@@ -5,7 +5,7 @@ import TapedPhoto from "./TapedPhoto.astro";
 interface Props {
   title: string;
   description: string;
-  image: ImageMetadata;
+  image: ImageMetadata | string;
   /** Paper color, a CSS color or token like var(--color-coral). */
   color: string;
   /** Use the Japanese font for the title (GenKey). */

@@ -3,7 +3,8 @@ import { Image } from "astro:assets";
 import type { ImageMetadata } from "astro";
 
 interface Props {
-  src: ImageMetadata;
+  /** A photo from the site files, or the address of one uploaded from the admin page. */
+  src: ImageMetadata | string;
   alt: string;
   /** Photo width and height in px. The white frame is added around it. */
   width: number;
@@ -22,16 +23,20 @@ const { src, alt, width, height, tilt = 0, focus = "50% 50%", sizes } = Astro.pr
 <figure class="taped" style={`--tilt: ${tilt}deg; --photo-w: ${width}px; --photo-h: ${height}px;`}>
   <span class="taped__tape"></span>
   <div class="taped__photo">
-    <Image
-      src={src}
-      alt={alt}
-      width={width * 2}
-      height={height * 2}
-      widths={[width, width * 2]}
-      sizes={sizes ?? `${width}px`}
-      quality={85}
-      style={`object-position: ${focus};`}
-    />
+    {typeof src === "string" ? (
+      <img src={src} alt={alt} loading="lazy" style={`object-position: ${focus};`} />
+    ) : (
+      <Image
+        src={src}
+        alt={alt}
+        width={width * 2}
+        height={height * 2}
+        widths={[width, width * 2]}
+        sizes={sizes ?? `${width}px`}
+        quality={85}
+        style={`object-position: ${focus};`}
+      />
+    )}
   </div>
 </figure>
 
