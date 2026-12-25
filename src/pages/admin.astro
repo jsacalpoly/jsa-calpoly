@@ -45,6 +45,10 @@ const projects = await Promise.all(
     order: entry.data.order,
     status: entry.data.status,
     accent: entry.data.accent,
+    subtitleJp: entry.data.subtitleJp ?? "",
+    eyebrow: entry.data.eyebrow ?? "",
+    note: entry.data.note ?? "",
+    tag: entry.data.tag ?? "",
     description: (entry.body ?? "").trim(),
     schedule: entry.data.schedule ?? "",
     detail: entry.data.detail ?? "",
@@ -572,28 +576,44 @@ const projects = await Promise.all(
                 </header>
 
                 <div class="drawer__body">
-                  <label class="field">
-                    <span class="field__label">Title</span>
-                    <input class="field__input" type="text" maxlength="120" autocomplete="off" data-p-title />
-                  </label>
+                  <div class="field" data-p-typepick hidden>
+                    <span class="field__label">What kind of project?</span>
+                    <div class="seg" role="group" aria-label="Type">
+                      <button class="seg__btn" type="button" data-p-type="major" aria-current="false">
+                        Major
+                      </button>
+                      <button class="seg__btn" type="button" data-p-type="regular" aria-current="true">
+                        Regular
+                      </button>
+                      <button class="seg__btn" type="button" data-p-type="program" aria-current="false">
+                        Program
+                      </button>
+                    </div>
+                    <span class="field__hint">
+                      Major projects are the big paper cards, regular ones the small recurring meetups.
+                    </span>
+                  </div>
+
+                  <div class="field__pair">
+                    <label class="field">
+                      <span class="field__label">Title</span>
+                      <input class="field__input" type="text" maxlength="120" autocomplete="off" data-p-title />
+                    </label>
+                    <label class="field" data-for="program">
+                      <span class="field__label">Japanese title (optional)</span>
+                      <input class="field__input" type="text" maxlength="40" autocomplete="off" data-p-title-jp />
+                    </label>
+                  </div>
 
                   <div class="group-block">
-                    <p class="group-block__label">About</p>
-                    <div class="field">
-                      <span class="field__label">Type</span>
-                      <div class="seg" role="group" aria-label="Type">
-                        <button class="seg__btn" type="button" data-p-type="program" aria-current="false">
-                          Program
-                        </button>
-                        <button class="seg__btn" type="button" data-p-type="major" aria-current="false">
-                          Major
-                        </button>
-                        <button class="seg__btn" type="button" data-p-type="regular" aria-current="true">
-                          Regular
-                        </button>
-                      </div>
-                    </div>
-                    <div class="field">
+                    <p class="group-block__label" data-p-card-heading>
+                      On the card
+                    </p>
+                    <label class="field" data-for="program">
+                      <span class="field__label">Small label above the title</span>
+                      <input class="field__input" type="text" maxlength="60" autocomplete="off" data-p-eyebrow />
+                    </label>
+                    <div class="field" data-for="major regular">
                       <span class="field__label">Color</span>
                       <div class="swatches" role="group" aria-label="Color">
                         <button class="swatch" type="button" data-p-accent="coral" aria-pressed="false">
@@ -610,21 +630,12 @@ const projects = await Promise.all(
                         </button>
                       </div>
                     </div>
-                    <label class="field">
-                      <span class="field__label">Description</span>
-                      <textarea
-                        class="field__input field__input--area"
-                        rows="4"
-                        maxlength="1000"
-                        data-p-description
-                      ></textarea>
-                      <span class="field__hint">Shown on the project card and in its popup.</span>
+                    <div class="slot" data-slot="card-description"></div>
+                    <label class="field" data-for="program">
+                      <span class="field__label">Handwritten line</span>
+                      <input class="field__input" type="text" maxlength="80" autocomplete="off" data-p-note />
                     </label>
-                  </div>
-
-                  <div class="group-block">
-                    <p class="group-block__label">Details</p>
-                    <div class="field__pair">
+                    <div class="field__pair" data-for="regular">
                       <label class="field">
                         <span class="field__label">When</span>
                         <input class="field__input" type="text" maxlength="120" autocomplete="off" data-p-schedule />
@@ -634,43 +645,38 @@ const projects = await Promise.all(
                         <input class="field__input" type="text" maxlength="120" autocomplete="off" data-p-detail />
                       </label>
                     </div>
+                    <div class="slot" data-slot="card-leads"></div>
                     <div class="field">
-                      <span class="field__label">Leads</span>
-                      <div class="leads" data-p-leads>
-                        <input
-                          class="leads__add"
-                          type="text"
-                          maxlength="40"
-                          placeholder="+ Add a name"
-                          autocomplete="off"
-                          aria-label="Add a lead"
-                          data-p-lead-input
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="field">
-                    <span class="field__label">Photo</span>
-                    <div class="cover">
-                      <img class="cover__img" alt="" data-p-photo-preview />
-                      <div class="cover__side">
-                        <label class="btn cover__btn">
-                          <span data-p-photo-label>Replace photo</span>
-                          <input
-                            class="sr-only"
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp"
-                            data-p-photo-file
-                          />
-                        </label>
-                        <p class="field__hint">JPG or PNG, landscape works best.</p>
+                      <span class="field__label">Photo</span>
+                      <div class="cover">
+                        <img class="cover__img" alt="" data-p-photo-preview />
+                        <div class="cover__side">
+                          <label class="btn cover__btn">
+                            <span data-p-photo-label>Replace photo</span>
+                            <input
+                              class="sr-only"
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              data-p-photo-file
+                            />
+                          </label>
+                          <p class="field__hint">JPG or PNG, landscape works best.</p>
+                        </div>
                       </div>
                     </div>
                   </div>
 
                   <div class="group-block">
-                    <p class="group-block__label">Button (optional)</p>
+                    <p class="group-block__label">In the popup</p>
+                    <div class="slot" data-slot="popup-description"></div>
+                    <label class="field" data-for="major">
+                      <span class="field__label">Headline (optional)</span>
+                      <input class="field__input" type="text" maxlength="120" autocomplete="off" data-p-tag />
+                      <span class="field__hint">
+                        The highlighted line at the top, like “Major project · slightly on hold”.
+                      </span>
+                    </label>
+                    <div class="slot" data-slot="popup-leads"></div>
                     <div class="field__pair">
                       <label class="field">
                         <span class="field__label">Button text</span>
@@ -686,6 +692,34 @@ const projects = await Promise.all(
                           data-p-cta-href
                         />
                       </label>
+                    </div>
+                  </div>
+
+                  <!-- Moved by the script into the card or popup section, depending on the kind of project -->
+                  <div class="slot" hidden>
+                    <label class="field" data-p-description-field>
+                      <span class="field__label">Description</span>
+                      <textarea
+                        class="field__input field__input--area"
+                        rows="4"
+                        maxlength="1000"
+                        data-p-description
+                      ></textarea>
+                      <span class="field__hint" data-p-description-hint></span>
+                    </label>
+                    <div class="field" data-p-leads-field data-for="major regular">
+                      <span class="field__label">Leads</span>
+                      <div class="leads" data-p-leads>
+                        <input
+                          class="leads__add"
+                          type="text"
+                          maxlength="40"
+                          placeholder="+ Add a name"
+                          autocomplete="off"
+                          aria-label="Add a lead"
+                          data-p-lead-input
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -1967,6 +2001,22 @@ const projects = await Promise.all(
   }
 
   /* ---------- Projects ---------- */
+  .slot {
+    display: contents;
+  }
+
+  .seg__btn[hidden] {
+    display: none;
+  }
+
+  .slot[hidden] {
+    display: none;
+  }
+
+  [data-for][hidden] {
+    display: none;
+  }
+
   .proj {
     display: grid;
     grid-template-columns: 76px minmax(0, 1.8fr) minmax(0, 1.4fr) 100px 130px;

@@ -16,6 +16,10 @@ type Project = {
   order: number;
   status: "active" | "paused";
   accent: Accent;
+  subtitleJp: string; // program: the Japanese title
+  eyebrow: string; // program: the small label above the title
+  note: string; // program: the handwritten line
+  tag: string; // major project: the headline in the popup
   description: string;
   schedule: string;
   detail: string;
@@ -35,6 +39,10 @@ type Row = {
   sort_order: number;
   status: "active" | "paused" | "removed";
   accent: Accent;
+  subtitle_jp: string | null;
+  eyebrow: string | null;
+  note: string | null;
+  tag: string | null;
   description: string;
   schedule: string | null;
   detail: string | null;
@@ -88,6 +96,10 @@ export function initProjects(client: SupabaseClient) {
     sort_order: project.order,
     status,
     accent: project.accent,
+    subtitle_jp: project.subtitleJp || null,
+    eyebrow: project.eyebrow || null,
+    note: project.note || null,
+    tag: project.tag || null,
     description: project.description,
     schedule: project.schedule || null,
     detail: project.detail || null,
@@ -241,7 +253,16 @@ export function initProjects(client: SupabaseClient) {
   const backdrop = $("[data-proj-backdrop]");
   const form = $<HTMLFormElement>("[data-proj-form]");
   const titleEl = $<HTMLInputElement>("[data-p-title]", form);
+  const titleJpEl = $<HTMLInputElement>("[data-p-title-jp]", form);
+  const eyebrowEl = $<HTMLInputElement>("[data-p-eyebrow]", form);
+  const noteEl = $<HTMLInputElement>("[data-p-note]", form);
+  const tagEl = $<HTMLInputElement>("[data-p-tag]", form);
   const descriptionEl = $<HTMLTextAreaElement>("[data-p-description]", form);
+  const descriptionField = $("[data-p-description-field]", form);
+  const descriptionHint = $("[data-p-description-hint]", form);
+  const leadsField = $("[data-p-leads-field]", form);
+  const typePick = $("[data-p-typepick]", form);
+  const cardHeading = $("[data-p-card-heading]", form);
   const scheduleEl = $<HTMLInputElement>("[data-p-schedule]", form);
   const detailEl = $<HTMLInputElement>("[data-p-detail]", form);
   const leadsEl = $("[data-p-leads]", form);
@@ -274,12 +295,31 @@ export function initProjects(client: SupabaseClient) {
     activeEl.setAttribute("aria-checked", String(activeEl.getAttribute("aria-checked") !== "true")),
   );
 
+  // Each kind of project shows different things on the Projects page, so the panel shows only what that kind uses and
+  // groups it by where it appears. The description and the leads sit in different groups depending on the kind.
+  const slot = (name: string) => $(`[data-slot="${name}"]`, form);
+  const layout = (kind: Type) => {
+    form.querySelectorAll<HTMLElement>("[data-for]").forEach((el) => {
+      el.hidden = !el.dataset.for!.split(" ").includes(kind);
+    });
+    cardHeading.textContent = kind === "program" ? "On the banner" : "On the card";
+    slot(kind === "regular" ? "popup-description" : "card-description").append(descriptionField);
+    descriptionHint.textContent =
+      kind === "program"
+        ? "Shown on the banner and in the popup."
+        : kind === "major"
+          ? "Shown on the card and in the popup."
+          : "Shown when someone opens the card.";
+    slot(kind === "major" ? "popup-leads" : "card-leads").append(leadsField);
+  };
+
   const pick = (buttons: NodeListOf<HTMLButtonElement>, attr: string, value: string, pressed = "aria-current") =>
     buttons.forEach((button) => button.setAttribute(pressed, String(button.getAttribute(attr) === value)));
   typeButtons.forEach((button) =>
     button.addEventListener("click", () => {
       type = button.dataset.pType as Type;
       pick(typeButtons, "data-p-type", type);
+      layout(type);
     }),
   );
   accentButtons.forEach((button) =>
@@ -339,11 +379,21 @@ export function initProjects(client: SupabaseClient) {
     current = project;
     pendingPhoto = null;
     photoFile.value = "";
-    $("[data-proj-heading]").textContent = project ? "Edit project" : "Add a project";
-    titleEl.value = project?.title ?? "";
+    const kinds = { program: "program", major: "major project", regular: "regular project" };
     type = project?.type ?? "regular";
+    $("[data-proj-heading]").textContent = project ? `Edit ${kinds[type]}` : "Add a project";
+    titleEl.value = project?.title ?? "";
     accent = project?.accent ?? "coral";
     pick(typeButtons, "data-p-type", type);
+    // A new project picks its kind first; an existing one keeps its kind. There is only one program.
+    typePick.hidden = Boolean(project);
+    const hasProgram = [...projects.values()].some((item) => item.type === "program");
+    form.querySelector<HTMLElement>('[data-p-type="program"]')!.hidden = hasProgram;
+    layout(type);
+    titleJpEl.value = project?.subtitleJp ?? "";
+    eyebrowEl.value = project?.eyebrow ?? "";
+    noteEl.value = project?.note ?? "";
+    tagEl.value = project?.tag ?? "";
     pick(accentButtons, "data-p-accent", accent, "aria-pressed");
     descriptionEl.value = project?.description ?? "";
     scheduleEl.value = project?.schedule ?? "";
@@ -444,11 +494,16 @@ export function initProjects(client: SupabaseClient) {
       type,
       order: moved ? Math.max(0, ...inGroup(type).map((item) => item.order)) + 1 : current!.order,
       status: activeEl.getAttribute("aria-checked") === "true" ? "active" : "paused",
-      accent,
+      accent: type === "program" ? (current?.accent ?? "coral") : accent,
+      // Only what this kind of project shows is edited; the rest stays as it was.
+      subtitleJp: type === "program" ? titleJpEl.value.trim() : (current?.subtitleJp ?? ""),
+      eyebrow: type === "program" ? eyebrowEl.value.trim() : (current?.eyebrow ?? ""),
+      note: type === "program" ? noteEl.value.trim() : (current?.note ?? ""),
+      tag: type === "major" ? tagEl.value.trim() : (current?.tag ?? ""),
       description: descriptionEl.value.trim(),
-      schedule: scheduleEl.value.trim(),
-      detail: detailEl.value.trim(),
-      leads: [...leads],
+      schedule: type === "regular" ? scheduleEl.value.trim() : (current?.schedule ?? ""),
+      detail: type === "regular" ? detailEl.value.trim() : (current?.detail ?? ""),
+      leads: type === "program" ? (current?.leads ?? []) : [...leads],
       ctaLabel,
       ctaHref,
       photo: photoPath ? photoUrl(photoPath) : (current?.photo ?? ""),
@@ -497,6 +552,10 @@ export function initProjects(client: SupabaseClient) {
           order: row.sort_order,
           status: row.status,
           accent: row.accent,
+          subtitleJp: row.subtitle_jp ?? "",
+          eyebrow: row.eyebrow ?? "",
+          note: row.note ?? "",
+          tag: row.tag ?? "",
           description: row.description,
           schedule: row.schedule ?? "",
           detail: row.detail ?? "",
