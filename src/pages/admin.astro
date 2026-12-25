@@ -49,6 +49,7 @@ const projects = await Promise.all(
     eyebrow: entry.data.eyebrow ?? "",
     note: entry.data.note ?? "",
     tag: entry.data.tag ?? "",
+    facts: entry.data.facts,
     description: (entry.body ?? "").trim(),
     schedule: entry.data.schedule ?? "",
     detail: entry.data.detail ?? "",
@@ -597,11 +598,23 @@ const projects = await Promise.all(
                   <div class="field__pair">
                     <label class="field">
                       <span class="field__label">Title</span>
-                      <input class="field__input" type="text" maxlength="120" autocomplete="off" data-p-title />
+                      <textarea
+                        class="field__input field__input--grow"
+                        rows="1"
+                        maxlength="120"
+                        data-grow
+                        data-p-title
+                      ></textarea>
                     </label>
                     <label class="field" data-for="program">
                       <span class="field__label">Japanese title (optional)</span>
-                      <input class="field__input" type="text" maxlength="40" autocomplete="off" data-p-title-jp />
+                      <textarea
+                        class="field__input field__input--grow"
+                        rows="1"
+                        maxlength="40"
+                        data-grow
+                        data-p-title-jp
+                      ></textarea>
                     </label>
                   </div>
 
@@ -611,7 +624,13 @@ const projects = await Promise.all(
                     </p>
                     <label class="field" data-for="program">
                       <span class="field__label">Small label above the title</span>
-                      <input class="field__input" type="text" maxlength="60" autocomplete="off" data-p-eyebrow />
+                      <textarea
+                        class="field__input field__input--grow"
+                        rows="1"
+                        maxlength="60"
+                        data-grow
+                        data-p-eyebrow
+                      ></textarea>
                     </label>
                     <div class="field" data-for="major regular">
                       <span class="field__label">Color</span>
@@ -633,16 +652,34 @@ const projects = await Promise.all(
                     <div class="slot" data-slot="card-description"></div>
                     <label class="field" data-for="program">
                       <span class="field__label">Handwritten line</span>
-                      <input class="field__input" type="text" maxlength="80" autocomplete="off" data-p-note />
+                      <textarea
+                        class="field__input field__input--grow"
+                        rows="1"
+                        maxlength="80"
+                        data-grow
+                        data-p-note
+                      ></textarea>
                     </label>
                     <div class="field__pair" data-for="regular">
                       <label class="field">
                         <span class="field__label">When</span>
-                        <input class="field__input" type="text" maxlength="120" autocomplete="off" data-p-schedule />
+                        <textarea
+                          class="field__input field__input--grow"
+                          rows="1"
+                          maxlength="120"
+                          data-grow
+                          data-p-schedule
+                        ></textarea>
                       </label>
                       <label class="field">
                         <span class="field__label">Where / how</span>
-                        <input class="field__input" type="text" maxlength="120" autocomplete="off" data-p-detail />
+                        <textarea
+                          class="field__input field__input--grow"
+                          rows="1"
+                          maxlength="120"
+                          data-grow
+                          data-p-detail
+                        ></textarea>
                       </label>
                     </div>
                     <div class="slot" data-slot="card-leads"></div>
@@ -671,16 +708,38 @@ const projects = await Promise.all(
                     <div class="slot" data-slot="popup-description"></div>
                     <label class="field" data-for="major">
                       <span class="field__label">Headline (optional)</span>
-                      <input class="field__input" type="text" maxlength="120" autocomplete="off" data-p-tag />
+                      <textarea
+                        class="field__input field__input--grow"
+                        rows="1"
+                        maxlength="120"
+                        data-grow
+                        data-p-tag
+                      ></textarea>
                       <span class="field__hint">
                         The highlighted line at the top, like “Major project · slightly on hold”.
                       </span>
                     </label>
                     <div class="slot" data-slot="popup-leads"></div>
+                    <div class="field">
+                      <span class="field__label">Detail rows</span>
+                      <div class="facts" data-p-facts></div>
+                      <button class="btn facts__add" type="button" data-p-fact-add>
+                        + Add a row
+                      </button>
+                      <span class="field__hint">
+                        Small label and value lines under the text, like CONTACT and Kai, or INSTAGRAM and @mainly.kai.
+                      </span>
+                    </div>
                     <div class="field__pair">
                       <label class="field">
                         <span class="field__label">Button text</span>
-                        <input class="field__input" type="text" maxlength="60" autocomplete="off" data-p-cta-label />
+                        <textarea
+                          class="field__input field__input--grow"
+                          rows="1"
+                          maxlength="60"
+                          data-grow
+                          data-p-cta-label
+                        ></textarea>
                       </label>
                       <label class="field">
                         <span class="field__label">Button link</span>
@@ -704,6 +763,7 @@ const projects = await Promise.all(
                         rows="4"
                         maxlength="1000"
                         data-p-description
+                        data-grow
                       ></textarea>
                       <span class="field__hint" data-p-description-hint></span>
                     </label>
@@ -720,6 +780,7 @@ const projects = await Promise.all(
                           data-p-lead-input
                         />
                       </div>
+                      <span class="field__hint" data-p-leads-hint></span>
                     </div>
                   </div>
 
@@ -817,6 +878,32 @@ const projects = await Promise.all(
     <template data-proj-group-template>
       <li class="proj__group"></li>
     </template>
+    <template data-fact-template>
+      <div class="fact">
+        <textarea
+          class="field__input field__input--grow"
+          rows="1"
+          maxlength="24"
+          placeholder="Label"
+          aria-label="Label"
+          data-grow
+          data-fact-label
+        ></textarea>
+        <textarea
+          class="field__input field__input--grow"
+          rows="1"
+          maxlength="120"
+          placeholder="Value"
+          aria-label="Value"
+          data-grow
+          data-fact-value
+        ></textarea>
+        <button class="fact__remove" type="button" data-fact-remove aria-label="Remove this row">
+          ×
+        </button>
+      </div>
+    </template>
+
     <template data-lead-template>
       <span class="leads__chip">
         <span data-name></span>
@@ -1906,6 +1993,40 @@ const projects = await Promise.all(
   .field__input:focus {
     border-color: var(--color-ink);
     outline: none;
+  }
+
+  .field__input--grow {
+    min-height: 44px;
+    overflow: hidden;
+    resize: none;
+    line-height: 1.4;
+  }
+
+  .facts {
+    display: grid;
+    gap: 8px;
+  }
+
+  .fact {
+    display: grid;
+    grid-template-columns: 130px 1fr auto;
+    gap: 8px;
+    align-items: start;
+  }
+
+  .fact__remove {
+    padding: 8px 6px;
+    border: 0;
+    background: none;
+    color: var(--color-muted);
+    font: inherit;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .facts__add {
+    align-self: flex-start;
   }
 
   .field__input--area {

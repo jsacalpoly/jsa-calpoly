@@ -24,6 +24,7 @@ type Project = {
   schedule: string;
   detail: string;
   leads: string[];
+  facts: { label: string; value: string }[]; // the label and value rows in the popup
   ctaLabel: string;
   ctaHref: string;
   photo: string; // small picture for the list
@@ -47,6 +48,7 @@ type Row = {
   schedule: string | null;
   detail: string | null;
   leads: string[];
+  facts: { label: string; value: string }[];
   cta_label: string | null;
   cta_href: string | null;
   photo_path: string | null;
@@ -104,6 +106,7 @@ export function initProjects(client: SupabaseClient) {
     schedule: project.schedule || null,
     detail: project.detail || null,
     leads: project.leads,
+    facts: project.facts,
     cta_label: project.ctaLabel || null,
     cta_href: project.ctaHref || null,
     photo_path: project.photoPath,
@@ -261,6 +264,9 @@ export function initProjects(client: SupabaseClient) {
   const descriptionField = $("[data-p-description-field]", form);
   const descriptionHint = $("[data-p-description-hint]", form);
   const leadsField = $("[data-p-leads-field]", form);
+  const leadsHint = $("[data-p-leads-hint]", form);
+  const factsEl = $("[data-p-facts]", form);
+  const factTemplate = $<HTMLTemplateElement>("[data-fact-template]");
   const typePick = $("[data-p-typepick]", form);
   const cardHeading = $("[data-p-card-heading]", form);
   const scheduleEl = $<HTMLInputElement>("[data-p-schedule]", form);
@@ -311,6 +317,10 @@ export function initProjects(client: SupabaseClient) {
           ? "Shown on the card and in the popup."
           : "Shown when someone opens the card.";
     slot(kind === "major" ? "popup-leads" : "card-leads").append(leadsField);
+    leadsHint.textContent =
+      kind === "major"
+        ? "Shown as “led by …” next to the title in the popup."
+        : "Shown as “Led by …” on the card and in the popup.";
   };
 
   const pick = (buttons: NodeListOf<HTMLButtonElement>, attr: string, value: string, pressed = "aria-current") =>
@@ -354,6 +364,31 @@ export function initProjects(client: SupabaseClient) {
     }
   });
   leadInput.addEventListener("blur", addLead);
+
+  // Text boxes grow to fit what is typed, so nothing is cut off. Enter does not add a line (except in the description).
+  const grow = (el: HTMLTextAreaElement) => {
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  };
+  const growAll = () => form.querySelectorAll<HTMLTextAreaElement>("[data-grow]").forEach(grow);
+  form.addEventListener("input", (event) => {
+    if ((event.target as HTMLElement).matches("[data-grow]")) grow(event.target as HTMLTextAreaElement);
+  });
+  form.addEventListener("keydown", (event) => {
+    const target = event.target as HTMLElement;
+    if (event.key === "Enter" && target.matches("[data-grow]:not([data-p-description])")) event.preventDefault();
+  });
+
+  const addFact = (label = "", value = "") => {
+    if (factsEl.children.length >= 8) return;
+    const row = (factTemplate.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
+    $<HTMLTextAreaElement>("[data-fact-label]", row).value = label;
+    $<HTMLTextAreaElement>("[data-fact-value]", row).value = value;
+    $("[data-fact-remove]", row).addEventListener("click", () => row.remove());
+    factsEl.append(row);
+    growAll();
+  };
+  $("[data-p-fact-add]", form).addEventListener("click", () => addFact());
 
   const closeDrawer = () => {
     if (drawer.hidden || drawer.dataset.closing !== undefined) return;
@@ -399,6 +434,8 @@ export function initProjects(client: SupabaseClient) {
     scheduleEl.value = project?.schedule ?? "";
     detailEl.value = project?.detail ?? "";
     leads = [...(project?.leads ?? [])];
+    factsEl.replaceChildren();
+    (project?.facts ?? []).forEach((fact) => addFact(fact.label, fact.value));
     leadInput.value = "";
     drawLeads();
     // With no photo yet the box stays a plain gray block (an empty src would show a broken-image icon).
@@ -412,6 +449,7 @@ export function initProjects(client: SupabaseClient) {
     showFormError("");
     drawer.hidden = false;
     backdrop.hidden = false;
+    growAll();
     titleEl.focus();
   };
 
@@ -449,6 +487,15 @@ export function initProjects(client: SupabaseClient) {
       }
       if (!ctaLabel) return showFormError("Add the button text, or clear the link.");
     }
+    const facts = [...factsEl.children].map((row) => ({
+      label: $<HTMLTextAreaElement>("[data-fact-label]", row as HTMLElement).value.trim(),
+      value: $<HTMLTextAreaElement>("[data-fact-value]", row as HTMLElement).value.trim(),
+    }));
+    if (facts.some((fact) => Boolean(fact.label) !== Boolean(fact.value))) {
+      return showFormError("Each detail row needs both a label and a value. Fill it in or remove it.");
+    }
+    const keptFacts = facts.filter((fact) => fact.label);
+
     if (type === "program") {
       const other = [...projects.values()].find((item) => item.type === "program" && item.slug !== current?.slug);
       if (other) return showFormError(`“${other.title}” is already the program. There can only be one.`);
@@ -504,6 +551,7 @@ export function initProjects(client: SupabaseClient) {
       schedule: type === "regular" ? scheduleEl.value.trim() : (current?.schedule ?? ""),
       detail: type === "regular" ? detailEl.value.trim() : (current?.detail ?? ""),
       leads: type === "program" ? (current?.leads ?? []) : [...leads],
+      facts: keptFacts,
       ctaLabel,
       ctaHref,
       photo: photoPath ? photoUrl(photoPath) : (current?.photo ?? ""),
@@ -556,6 +604,7 @@ export function initProjects(client: SupabaseClient) {
           eyebrow: row.eyebrow ?? "",
           note: row.note ?? "",
           tag: row.tag ?? "",
+          facts: row.facts ?? [],
           description: row.description,
           schedule: row.schedule ?? "",
           detail: row.detail ?? "",
