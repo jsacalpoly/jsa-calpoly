@@ -427,7 +427,8 @@ create table if not exists public.project_details (
   status      text not null default 'active' check (status in ('active', 'paused', 'removed')),
   accent      text not null check (accent in ('coral', 'orange', 'pink', 'green')),
   summary     text not null default '' check (char_length(summary) <= 300),
-  description text not null default '' check (char_length(description) <= 2000),
+  description text not null default '' check (char_length(description) <= 2000),  -- the popup text
+  blurb       text not null default '' check (char_length(blurb) <= 600),  -- the longer text on the Projects page card
   tag         text check (tag is null or char_length(tag) <= 120),
   schedule    text check (schedule is null or char_length(schedule) <= 120),
   detail      text check (detail is null or char_length(detail) <= 120),

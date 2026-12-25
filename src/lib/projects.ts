@@ -52,6 +52,7 @@ type Row = {
   accent: Accent;
   summary: string;
   description: string;
+  blurb: string;
   tag: string | null;
   schedule: string | null;
   detail: string | null;
@@ -97,7 +98,7 @@ export async function getProjects(): Promise<Project[]> {
       accent: row.accent,
       title: row.title,
       summary: row.summary,
-      blurb: row.description || undefined,
+      blurb: row.blurb || undefined,
       tag: row.tag ?? undefined,
       schedule: row.schedule ?? undefined,
       detail: row.detail ?? undefined,
