@@ -9,8 +9,6 @@ import { createPublisher, shrink, slugify } from "./admin-shared";
 
 type Type = "program" | "major" | "regular";
 type Accent = "coral" | "orange" | "pink" | "green";
-type Fact = { label: string; value: string };
-
 type Project = {
   slug: string;
   title: string;
@@ -18,17 +16,12 @@ type Project = {
   order: number;
   status: "active" | "paused";
   accent: Accent;
-  summary: string;
-  blurb: string;
   description: string;
-  tag: string;
   schedule: string;
   detail: string;
   leads: string[];
-  facts: Fact[];
   ctaLabel: string;
   ctaHref: string;
-  homeOrder: number | null;
   photo: string; // small picture for the list
   photoLarge: string; // bigger picture for the side panel
   photoPath: string | null; // file in the project-photos bucket, when the photo was uploaded here
@@ -42,17 +35,12 @@ type Row = {
   sort_order: number;
   status: "active" | "paused" | "removed";
   accent: Accent;
-  summary: string;
   description: string;
-  blurb: string;
-  tag: string | null;
   schedule: string | null;
   detail: string | null;
   leads: string[];
-  facts: Fact[];
   cta_label: string | null;
   cta_href: string | null;
-  home_order: number | null;
   photo_path: string | null;
 };
 
@@ -72,7 +60,6 @@ export function initProjects(client: SupabaseClient) {
   const template = $<HTMLTemplateElement>("[data-proj-template]");
   const groupTemplate = $<HTMLTemplateElement>("[data-proj-group-template]");
   const leadTemplate = $<HTMLTemplateElement>("[data-lead-template]");
-  const factTemplate = $<HTMLTemplateElement>("[data-fact-template]");
   const emptyEl = $("[data-proj-empty]");
   const countEl = $("[data-proj-count]");
   const pageError = $("[data-error]");
@@ -91,7 +78,6 @@ export function initProjects(client: SupabaseClient) {
     [...projects.values()]
       .filter((project) => project.type === type)
       .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
-  const nextHomeOrder = () => Math.max(0, ...[...projects.values()].map((project) => project.homeOrder ?? 0)) + 1;
 
   // ---------- Saving ----------
 
@@ -102,17 +88,12 @@ export function initProjects(client: SupabaseClient) {
     sort_order: project.order,
     status,
     accent: project.accent,
-    summary: project.summary,
     description: project.description,
-    blurb: project.blurb,
-    tag: project.tag || null,
     schedule: project.schedule || null,
     detail: project.detail || null,
     leads: project.leads,
-    facts: project.facts,
     cta_label: project.ctaLabel || null,
     cta_href: project.ctaHref || null,
-    home_order: project.homeOrder,
     photo_path: project.photoPath,
     updated_at: new Date().toISOString(),
   });
@@ -148,9 +129,6 @@ export function initProjects(client: SupabaseClient) {
         $<HTMLImageElement>("[data-thumb]", row).src = project.photo;
         $("[data-title]", row).textContent = project.title;
         $("[data-when]", row).textContent = project.schedule || "—";
-        const home = $("[data-home]", row);
-        home.textContent = project.homeOrder ? `Shown #${project.homeOrder}` : "Not shown";
-        home.dataset.shown = String(Boolean(project.homeOrder));
         const status = $("[data-status]", row);
         status.textContent = project.status === "paused" ? "Paused" : "Active";
         status.dataset.state = project.status;
@@ -263,31 +241,24 @@ export function initProjects(client: SupabaseClient) {
   const backdrop = $("[data-proj-backdrop]");
   const form = $<HTMLFormElement>("[data-proj-form]");
   const titleEl = $<HTMLInputElement>("[data-p-title]", form);
-  const summaryEl = $<HTMLInputElement>("[data-p-summary]", form);
-  const blurbEl = $<HTMLTextAreaElement>("[data-p-blurb]", form);
   const descriptionEl = $<HTMLTextAreaElement>("[data-p-description]", form);
-  const tagEl = $<HTMLInputElement>("[data-p-tag]", form);
   const scheduleEl = $<HTMLInputElement>("[data-p-schedule]", form);
   const detailEl = $<HTMLInputElement>("[data-p-detail]", form);
   const leadsEl = $("[data-p-leads]", form);
   const leadInput = $<HTMLInputElement>("[data-p-lead-input]", form);
-  const factsEl = $("[data-p-facts]", form);
   const photoImg = $<HTMLImageElement>("[data-p-photo-preview]", form);
   const photoFile = $<HTMLInputElement>("[data-p-photo-file]", form);
   const photoLabel = $("[data-p-photo-label]", form);
   const ctaLabelEl = $<HTMLInputElement>("[data-p-cta-label]", form);
   const ctaHrefEl = $<HTMLInputElement>("[data-p-cta-href]", form);
-  const homeEl = $<HTMLButtonElement>("[data-p-home]", form);
-  const homeHint = $("[data-p-home-hint]", form);
+  const activeEl = $<HTMLButtonElement>("[data-p-active]", form);
   const removeButton = $<HTMLButtonElement>("[data-p-remove]", form);
   const formError = $("[data-p-error]", form);
   const typeButtons = form.querySelectorAll<HTMLButtonElement>("[data-p-type]");
-  const statusButtons = form.querySelectorAll<HTMLButtonElement>("[data-p-status]");
   const accentButtons = form.querySelectorAll<HTMLButtonElement>("[data-p-accent]");
 
   let current: Project | null = null; // null while adding a new project
   let type: Type = "regular";
-  let status: Project["status"] = "active";
   let accent: Accent = "coral";
   let leads: string[] = [];
   let pendingPhoto: File | null = null;
@@ -299,16 +270,9 @@ export function initProjects(client: SupabaseClient) {
     formError.hidden = message === "";
   };
 
-  const setSwitch = (on: boolean) => homeEl.setAttribute("aria-checked", String(on));
-  const isOn = () => homeEl.getAttribute("aria-checked") === "true";
-  const showHomeHint = () => {
-    const order = isOn() ? (current?.homeOrder ?? nextHomeOrder()) : null;
-    homeHint.textContent = order ? `Home page order: #${order}` : "Not on the home page.";
-  };
-  homeEl.addEventListener("click", () => {
-    setSwitch(!isOn());
-    showHomeHint();
-  });
+  activeEl.addEventListener("click", () =>
+    activeEl.setAttribute("aria-checked", String(activeEl.getAttribute("aria-checked") !== "true")),
+  );
 
   const pick = (buttons: NodeListOf<HTMLButtonElement>, attr: string, value: string, pressed = "aria-current") =>
     buttons.forEach((button) => button.setAttribute(pressed, String(button.getAttribute(attr) === value)));
@@ -316,12 +280,6 @@ export function initProjects(client: SupabaseClient) {
     button.addEventListener("click", () => {
       type = button.dataset.pType as Type;
       pick(typeButtons, "data-p-type", type);
-    }),
-  );
-  statusButtons.forEach((button) =>
-    button.addEventListener("click", () => {
-      status = button.dataset.pStatus as Project["status"];
-      pick(statusButtons, "data-p-status", status);
     }),
   );
   accentButtons.forEach((button) =>
@@ -357,24 +315,6 @@ export function initProjects(client: SupabaseClient) {
   });
   leadInput.addEventListener("blur", addLead);
 
-  const addFactRow = (fact: Fact = { label: "", value: "" }) => {
-    const row = (factTemplate.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
-    $<HTMLInputElement>("[data-label]", row).value = fact.label;
-    $<HTMLInputElement>("[data-value]", row).value = fact.value;
-    $("[data-remove]", row).addEventListener("click", () => row.remove());
-    factsEl.append(row);
-  };
-  $("[data-p-fact-add]", form).addEventListener("click", () => {
-    if (factsEl.children.length < 10) addFactRow();
-  });
-  const readFacts = (): Fact[] =>
-    [...factsEl.children]
-      .map((row) => ({
-        label: $<HTMLInputElement>("[data-label]", row as HTMLElement).value.trim(),
-        value: $<HTMLInputElement>("[data-value]", row as HTMLElement).value.trim(),
-      }))
-      .filter((fact) => fact.label && fact.value);
-
   const closeDrawer = () => {
     if (drawer.hidden || drawer.dataset.closing !== undefined) return;
     drawer.dataset.closing = "";
@@ -402,30 +342,22 @@ export function initProjects(client: SupabaseClient) {
     $("[data-proj-heading]").textContent = project ? "Edit project" : "Add a project";
     titleEl.value = project?.title ?? "";
     type = project?.type ?? "regular";
-    status = project?.status ?? "active";
     accent = project?.accent ?? "coral";
     pick(typeButtons, "data-p-type", type);
-    pick(statusButtons, "data-p-status", status);
     pick(accentButtons, "data-p-accent", accent, "aria-pressed");
-    summaryEl.value = project?.summary ?? "";
-    blurbEl.value = project?.blurb ?? "";
     descriptionEl.value = project?.description ?? "";
-    tagEl.value = project?.tag ?? "";
     scheduleEl.value = project?.schedule ?? "";
     detailEl.value = project?.detail ?? "";
     leads = [...(project?.leads ?? [])];
     leadInput.value = "";
     drawLeads();
-    factsEl.replaceChildren();
-    (project?.facts ?? []).forEach((fact) => addFactRow(fact));
     // With no photo yet the box stays a plain gray block (an empty src would show a broken-image icon).
     if (project?.photoLarge) photoImg.src = project.photoLarge;
     else photoImg.removeAttribute("src");
     photoLabel.textContent = project ? "Replace photo" : "Choose photo";
     ctaLabelEl.value = project?.ctaLabel ?? "";
     ctaHrefEl.value = project?.ctaHref ?? "";
-    setSwitch(Boolean(project?.homeOrder));
-    showHomeHint();
+    activeEl.setAttribute("aria-checked", String((project?.status ?? "active") === "active"));
     removeButton.hidden = !project;
     showFormError("");
     drawer.hidden = false;
@@ -456,7 +388,7 @@ export function initProjects(client: SupabaseClient) {
 
     const title = titleEl.value.trim();
     if (!title) return showFormError("Give the project a title.");
-    if (!summaryEl.value.trim()) return showFormError("Add a one-line summary.");
+    if (!descriptionEl.value.trim()) return showFormError("Add a short description.");
     const ctaLabel = ctaLabelEl.value.trim();
     const ctaHref = ctaHrefEl.value.trim();
     if (ctaHref) {
@@ -511,19 +443,14 @@ export function initProjects(client: SupabaseClient) {
       title,
       type,
       order: moved ? Math.max(0, ...inGroup(type).map((item) => item.order)) + 1 : current!.order,
-      status,
+      status: activeEl.getAttribute("aria-checked") === "true" ? "active" : "paused",
       accent,
-      summary: summaryEl.value.trim(),
-      blurb: blurbEl.value.trim(),
       description: descriptionEl.value.trim(),
-      tag: tagEl.value.trim(),
       schedule: scheduleEl.value.trim(),
       detail: detailEl.value.trim(),
       leads: [...leads],
-      facts: readFacts(),
       ctaLabel,
       ctaHref,
-      homeOrder: isOn() ? (current?.homeOrder ?? nextHomeOrder()) : null,
       photo: photoPath ? photoUrl(photoPath) : (current?.photo ?? ""),
       photoLarge: photoPath ? photoUrl(photoPath) : (current?.photoLarge ?? ""),
       photoPath,
@@ -570,17 +497,12 @@ export function initProjects(client: SupabaseClient) {
           order: row.sort_order,
           status: row.status,
           accent: row.accent,
-          summary: row.summary,
-          blurb: row.blurb,
           description: row.description,
-          tag: row.tag ?? "",
           schedule: row.schedule ?? "",
           detail: row.detail ?? "",
           leads: row.leads,
-          facts: row.facts,
           ctaLabel: row.cta_label ?? "",
           ctaHref: row.cta_href ?? "",
-          homeOrder: row.home_order,
           photo: photo ?? base?.photo ?? "",
           photoLarge: photo ?? base?.photoLarge ?? "",
           photoPath: row.photo_path,

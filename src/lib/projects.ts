@@ -50,17 +50,12 @@ type Row = {
   sort_order: number;
   status: "active" | "paused" | "removed";
   accent: Accent;
-  summary: string;
   description: string;
-  blurb: string;
-  tag: string | null;
   schedule: string | null;
   detail: string | null;
   leads: string[];
-  facts: { label: string; value: string }[];
   cta_label: string | null;
   cta_href: string | null;
-  home_order: number | null;
   photo_path: string | null;
 };
 
@@ -80,10 +75,11 @@ const loadRows = async (): Promise<Row[]> => {
   }
 };
 
-/** Every project that has not been removed, paused ones included (the pages leave those out). */
-export async function getProjects(): Promise<Project[]> {
+/** Every project that has not been removed, paused ones included (the pages leave those out). `edits: false` is for the
+ *  home page, which stays as the site files have it and ignores what is edited on the admin page. */
+export async function getProjects({ edits = true } = {}): Promise<Project[]> {
   const files = await getCollection("projects");
-  const rows = new Map((await loadRows()).map((row) => [row.slug, row]));
+  const rows = new Map((edits ? await loadRows() : []).map((row) => [row.slug, row]));
   const photoUrl = (path: string) =>
     `${import.meta.env.PUBLIC_SUPABASE_URL}/storage/v1/object/public/project-photos/${path}`;
 
@@ -97,15 +93,15 @@ export async function getProjects(): Promise<Project[]> {
       status: row.status,
       accent: row.accent,
       title: row.title,
-      summary: row.summary,
-      blurb: row.blurb || undefined,
-      tag: row.tag ?? undefined,
+      summary: row.description,
+      blurb: row.description || undefined,
+      tag: entry?.data.tag,
       schedule: row.schedule ?? undefined,
       detail: row.detail ?? undefined,
       leads: row.leads,
-      facts: row.facts,
+      facts: entry?.data.facts ?? [],
       cta: row.cta_label ? { label: row.cta_label, href: row.cta_href ?? undefined } : undefined,
-      homeOrder: row.home_order ?? undefined,
+      homeOrder: entry?.data.homeOrder,
       jpTitle: entry?.data.jpTitle ?? false,
       subtitleJp: entry?.data.subtitleJp,
       eyebrow: entry?.data.eyebrow,

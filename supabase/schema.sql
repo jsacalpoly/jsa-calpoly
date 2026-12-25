@@ -413,10 +413,10 @@ alter table public.calendar_events add column if not exists hidden boolean not n
 
 -- 17. Projects, edited from the admin page -------------------------------------
 -- The projects are written as files in src/content/projects, and these rows sit on top of them, like the album
--- details in section 13: an admin can change a project's text, color, photo, order and home page spot, add a new one,
--- pause one, or remove one. Anything not in this table stays as the site file has it. Details are public (the Projects
--- and home pages show them); the pages read this table when the site is built, and the admin page asks for a rebuild
--- after every save.
+-- details in section 13: an admin can change a project's text, color, photo and order, add a new one,
+-- pause one, or remove one. Anything not in this table stays as the site file has it (the popup's detail rows, for
+-- one). Details are public (the Projects page shows them); the page reads this table when the site is built, and the
+-- admin page asks for a rebuild after every save. The home page is not edited here: it stays as the files have it.
 --   status  paused = kept here but left off the site; removed = a project from a site file that was deleted
 
 create table if not exists public.project_details (
@@ -426,17 +426,12 @@ create table if not exists public.project_details (
   sort_order  integer not null default 0,
   status      text not null default 'active' check (status in ('active', 'paused', 'removed')),
   accent      text not null check (accent in ('coral', 'orange', 'pink', 'green')),
-  summary     text not null default '' check (char_length(summary) <= 300),
-  description text not null default '' check (char_length(description) <= 2000),  -- the popup text
-  blurb       text not null default '' check (char_length(blurb) <= 600),  -- the longer text on the Projects page card
-  tag         text check (tag is null or char_length(tag) <= 120),
+  description text not null default '' check (char_length(description) <= 1000),  -- on the card and in the popup
   schedule    text check (schedule is null or char_length(schedule) <= 120),
   detail      text check (detail is null or char_length(detail) <= 120),
   leads       text[] not null default '{}' check (cardinality(leads) <= 10),
-  facts       jsonb not null default '[]' check (jsonb_typeof(facts) = 'array' and jsonb_array_length(facts) <= 10),
   cta_label   text check (cta_label is null or char_length(cta_label) <= 60),
   cta_href    text check (cta_href is null or cta_href ~* '^https://'),
-  home_order  integer check (home_order is null or home_order >= 1),
   photo_path  text check (photo_path is null or char_length(photo_path) <= 200),  -- file in the project-photos bucket
   updated_at  timestamptz not null default now()
 );

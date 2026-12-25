@@ -45,17 +45,12 @@ const projects = await Promise.all(
     order: entry.data.order,
     status: entry.data.status,
     accent: entry.data.accent,
-    summary: entry.data.summary,
-    blurb: entry.data.blurb ?? "",
     description: (entry.body ?? "").trim(),
-    tag: entry.data.tag ?? "",
     schedule: entry.data.schedule ?? "",
     detail: entry.data.detail ?? "",
     leads: entry.data.leads,
-    facts: entry.data.facts,
     ctaLabel: entry.data.cta?.label ?? "",
     ctaHref: entry.data.cta?.href ?? "",
-    homeOrder: entry.data.homeOrder ?? null,
     photo: (await getImage({ src: entry.data.image, width: 80, height: 80, format: "webp" })).src,
     photoLarge: (await getImage({ src: entry.data.image, width: 480, height: 320, format: "webp" })).src,
   })),
@@ -525,7 +520,7 @@ const projects = await Promise.all(
               <header class="panel__head">
                 <div>
                   <h2 class="panel__title">Projects</h2>
-                  <p class="panel__desc">Shown on the Projects page and the home page</p>
+                  <p class="panel__desc">Shown on the Projects page</p>
                 </div>
                 <div class="tools">
                   <button class="btn btn--primary" type="button" data-proj-add>
@@ -538,7 +533,6 @@ const projects = await Promise.all(
                 <span>Order</span>
                 <span>Project</span>
                 <span>When</span>
-                <span>Home page</span>
                 <span>Status</span>
                 <span></span>
               </div>
@@ -554,7 +548,7 @@ const projects = await Promise.all(
 
             <p class="note note--center">
               Drag the handle to reorder within a group. Paused projects are hidden from the site. Edits go live about a
-              minute after you save.
+              minute after you save. The home page is not changed here.
             </p>
             <p class="toast" data-proj-publish role="status" hidden></p>
 
@@ -583,7 +577,8 @@ const projects = await Promise.all(
                     <input class="field__input" type="text" maxlength="120" autocomplete="off" data-p-title />
                   </label>
 
-                  <div class="field__pair">
+                  <div class="group-block">
+                    <p class="group-block__label">About</p>
                     <div class="field">
                       <span class="field__label">Type</span>
                       <div class="seg" role="group" aria-label="Type">
@@ -599,98 +594,60 @@ const projects = await Promise.all(
                       </div>
                     </div>
                     <div class="field">
-                      <span class="field__label">Status</span>
-                      <div class="seg" role="group" aria-label="Status">
-                        <button class="seg__btn" type="button" data-p-status="active" aria-current="true">
-                          Active
+                      <span class="field__label">Color</span>
+                      <div class="swatches" role="group" aria-label="Color">
+                        <button class="swatch" type="button" data-p-accent="coral" aria-pressed="false">
+                          Coral
                         </button>
-                        <button class="seg__btn" type="button" data-p-status="paused" aria-current="false">
-                          Paused
+                        <button class="swatch" type="button" data-p-accent="orange" aria-pressed="false">
+                          Orange
+                        </button>
+                        <button class="swatch" type="button" data-p-accent="pink" aria-pressed="false">
+                          Pink
+                        </button>
+                        <button class="swatch" type="button" data-p-accent="green" aria-pressed="false">
+                          Green
                         </button>
                       </div>
                     </div>
-                  </div>
-
-                  <div class="field">
-                    <span class="field__label">Color</span>
-                    <div class="swatches" role="group" aria-label="Color">
-                      <button class="swatch" type="button" data-p-accent="coral" aria-pressed="false">
-                        Coral
-                      </button>
-                      <button class="swatch" type="button" data-p-accent="orange" aria-pressed="false">
-                        Orange
-                      </button>
-                      <button class="swatch" type="button" data-p-accent="pink" aria-pressed="false">
-                        Pink
-                      </button>
-                      <button class="swatch" type="button" data-p-accent="green" aria-pressed="false">
-                        Green
-                      </button>
-                    </div>
-                  </div>
-
-                  <label class="field">
-                    <span class="field__label">Summary</span>
-                    <input class="field__input" type="text" maxlength="300" autocomplete="off" data-p-summary />
-                    <span class="field__hint">One short sentence. Used on the home page.</span>
-                  </label>
-
-                  <label class="field">
-                    <span class="field__label">Card text (optional)</span>
-                    <textarea class="field__input field__input--area" rows="3" maxlength="600" data-p-blurb></textarea>
-                    <span class="field__hint">The longer text on the Projects page. Empty uses the summary.</span>
-                  </label>
-
-                  <label class="field">
-                    <span class="field__label">Description</span>
-                    <textarea
-                      class="field__input field__input--area"
-                      rows="4"
-                      maxlength="2000"
-                      data-p-description
-                    ></textarea>
-                    <span class="field__hint">Shown in the popup.</span>
-                  </label>
-
-                  <label class="field">
-                    <span class="field__label">Popup headline (optional)</span>
-                    <input class="field__input" type="text" maxlength="120" autocomplete="off" data-p-tag />
-                    <span class="field__hint">The highlighted line at the top of the popup.</span>
-                  </label>
-
-                  <div class="field__pair">
                     <label class="field">
-                      <span class="field__label">When</span>
-                      <input class="field__input" type="text" maxlength="120" autocomplete="off" data-p-schedule />
-                    </label>
-                    <label class="field">
-                      <span class="field__label">Where / how</span>
-                      <input class="field__input" type="text" maxlength="120" autocomplete="off" data-p-detail />
+                      <span class="field__label">Description</span>
+                      <textarea
+                        class="field__input field__input--area"
+                        rows="4"
+                        maxlength="1000"
+                        data-p-description
+                      ></textarea>
+                      <span class="field__hint">Shown on the project card and in its popup.</span>
                     </label>
                   </div>
 
-                  <div class="field">
-                    <span class="field__label">Leads</span>
-                    <div class="leads" data-p-leads>
-                      <input
-                        class="leads__add"
-                        type="text"
-                        maxlength="40"
-                        placeholder="+ Add a name"
-                        autocomplete="off"
-                        aria-label="Add a lead"
-                        data-p-lead-input
-                      />
+                  <div class="group-block">
+                    <p class="group-block__label">Details</p>
+                    <div class="field__pair">
+                      <label class="field">
+                        <span class="field__label">When</span>
+                        <input class="field__input" type="text" maxlength="120" autocomplete="off" data-p-schedule />
+                      </label>
+                      <label class="field">
+                        <span class="field__label">Where / how</span>
+                        <input class="field__input" type="text" maxlength="120" autocomplete="off" data-p-detail />
+                      </label>
                     </div>
-                    <span class="field__hint">First names. Press Enter to add one.</span>
-                  </div>
-
-                  <div class="field">
-                    <span class="field__label">Details in the popup</span>
-                    <div class="facts" data-p-facts></div>
-                    <button class="linklike linklike--green" type="button" data-p-fact-add>
-                      + Add a detail
-                    </button>
+                    <div class="field">
+                      <span class="field__label">Leads</span>
+                      <div class="leads" data-p-leads>
+                        <input
+                          class="leads__add"
+                          type="text"
+                          maxlength="40"
+                          placeholder="+ Add a name"
+                          autocomplete="off"
+                          aria-label="Add a lead"
+                          data-p-lead-input
+                        />
+                      </div>
+                    </div>
                   </div>
 
                   <div class="field">
@@ -712,21 +669,24 @@ const projects = await Promise.all(
                     </div>
                   </div>
 
-                  <div class="field__pair">
-                    <label class="field">
-                      <span class="field__label">Button text</span>
-                      <input class="field__input" type="text" maxlength="60" autocomplete="off" data-p-cta-label />
-                    </label>
-                    <label class="field">
-                      <span class="field__label">Button link</span>
-                      <input
-                        class="field__input"
-                        type="url"
-                        placeholder="Leave empty for the GroupMe"
-                        autocomplete="off"
-                        data-p-cta-href
-                      />
-                    </label>
+                  <div class="group-block">
+                    <p class="group-block__label">Button (optional)</p>
+                    <div class="field__pair">
+                      <label class="field">
+                        <span class="field__label">Button text</span>
+                        <input class="field__input" type="text" maxlength="60" autocomplete="off" data-p-cta-label />
+                      </label>
+                      <label class="field">
+                        <span class="field__label">Button link</span>
+                        <input
+                          class="field__input"
+                          type="url"
+                          placeholder="Leave empty for the GroupMe"
+                          autocomplete="off"
+                          data-p-cta-href
+                        />
+                      </label>
+                    </div>
                   </div>
 
                   <div class="switch-row">
@@ -734,14 +694,14 @@ const projects = await Promise.all(
                       class="switch"
                       type="button"
                       role="switch"
-                      aria-checked="false"
-                      data-p-home
-                      aria-label="Show on the home page"
+                      aria-checked="true"
+                      data-p-active
+                      aria-label="Show on the Projects page"
                     ></button>
                     <div>
-                      <p class="switch-row__label">Show on the home page</p>
-                      <p class="field__hint" data-p-home-hint>
-                        Home page order: #1
+                      <p class="switch-row__label">Show on the Projects page</p>
+                      <p class="field__hint">
+                        Turn off to pause it. A paused project stays in this list but is hidden from the site.
                       </p>
                     </div>
                   </div>
@@ -807,7 +767,6 @@ const projects = await Promise.all(
           <span data-title></span>
         </button>
         <span class="proj__when" data-when></span>
-        <span class="proj__home" data-home></span>
         <span class="proj__status">
           <span class="badge" data-status></span>
         </span>
@@ -831,22 +790,6 @@ const projects = await Promise.all(
           ×
         </button>
       </span>
-    </template>
-    <template data-fact-template>
-      <div class="fact">
-        <input class="field__input" type="text" maxlength="30" placeholder="WHEN" autocomplete="off" data-label />
-        <input
-          class="field__input"
-          type="text"
-          maxlength="120"
-          placeholder="Sundays, 2 PM"
-          autocomplete="off"
-          data-value
-        />
-        <button class="fact__remove" type="button" aria-label="Remove this detail" data-remove>
-          ×
-        </button>
-      </div>
     </template>
 
     <!-- Copied by the script for every calendar event in the list -->
@@ -2026,7 +1969,7 @@ const projects = await Promise.all(
   /* ---------- Projects ---------- */
   .proj {
     display: grid;
-    grid-template-columns: 76px minmax(0, 1.6fr) minmax(0, 1.2fr) 110px 100px 130px;
+    grid-template-columns: 76px minmax(0, 1.8fr) minmax(0, 1.4fr) 100px 130px;
     align-items: center;
     gap: 16px;
     padding: 12px 28px;
@@ -2100,14 +2043,9 @@ const projects = await Promise.all(
     object-fit: cover;
   }
 
-  .proj__when,
-  .proj__home {
+  .proj__when {
     color: var(--color-text-soft);
     font-size: 13px;
-  }
-
-  .proj__home[data-shown="false"] {
-    color: var(--color-muted);
   }
 
   .proj--paused > :not(.album__actions) {
@@ -2193,8 +2131,7 @@ const projects = await Promise.all(
     font-size: 13px;
   }
 
-  .leads__chip button,
-  .fact__remove {
+  .leads__chip button {
     padding: 0 4px;
     border: 0;
     background: none;
@@ -2213,33 +2150,6 @@ const projects = await Promise.all(
     background: none;
     font: inherit;
     font-size: 13px;
-  }
-
-  .facts {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-bottom: 8px;
-  }
-
-  .fact {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-
-  .fact .field__input:first-child {
-    flex: 1;
-  }
-
-  .fact .field__input:nth-child(2) {
-    flex: 1.2;
-  }
-
-  .linklike--green {
-    align-self: flex-start;
-    color: var(--color-green);
-    text-decoration: none;
   }
 
   @media (max-width: 768px) {
@@ -2269,17 +2179,12 @@ const projects = await Promise.all(
     }
 
     .proj__when,
-    .proj__home,
     .proj__status {
       grid-column: 1 / -1;
     }
 
     .proj .album__actions {
       grid-column: 1 / -1;
-    }
-
-    .fact {
-      flex-wrap: wrap;
     }
   }
 

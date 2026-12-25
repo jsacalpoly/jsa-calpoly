@@ -13,8 +13,8 @@ import join from "../assets/home/join.jpg";
 import events from "../assets/home/events.jpg";
 import flower from "../assets/eras/header-flower.png";
 
-// The projects shown here are the ones with a home page order (set in src/content/projects or on the admin page).
-const projects = (await getProjects())
+// The projects shown here are the ones with a `homeOrder` in src/content/projects. The admin page does not change them.
+const projects = (await getProjects({ edits: false }))
   .filter((project) => project.status === "active" && project.homeOrder !== undefined)
   .sort((a, b) => (a.homeOrder ?? 0) - (b.homeOrder ?? 0));
 ---
