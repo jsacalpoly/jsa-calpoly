@@ -677,7 +677,16 @@ export function initProjects(client: SupabaseClient) {
     const saved = await save([next]);
     if (saved.error) {
       console.error("Saving the project failed:", saved.error);
-      return fail("Couldn’t save that. Please try again.");
+      const { code = "", message = "" } = saved.error as { code?: string; message?: string };
+      // The usual causes, in plain words (the full error is in the browser console).
+      if (code === "PGRST205" || code === "42P01") {
+        return fail("The projects table isn’t set up yet. Run section 17 of supabase/schema.sql in Supabase.");
+      }
+      if (code === "PGRST204" || code === "42703") {
+        return fail("The projects table is out of date. Run the latest section 17 of supabase/schema.sql in Supabase.");
+      }
+      if (code === "42501") return fail("Your account isn’t allowed to edit projects. Sign in as an admin.");
+      return fail(`Couldn’t save that (${message || "unknown error"}). Please try again.`);
     }
     busy = false;
     buttons.forEach((button) => (button.disabled = false));
