@@ -1,5 +1,5 @@
 ---
-import { getCollection } from "astro:content";
+import { getCollection, type CollectionEntry } from "astro:content";
 import { getImage } from "astro:assets";
 import BaseLayout from "../layouts/BaseLayout.astro";
 
@@ -35,6 +35,23 @@ const albums = await Promise.all(
     })),
 );
 
+// Projects whose files leave some fields blank start the editor with meaningful text instead of empty boxes. It only
+// reaches the site if the project is saved, and every line can be changed or removed.
+type ProjectData = CollectionEntry<"projects">["data"];
+const leadsOf = (data: ProjectData) => {
+  if (data.leads.length > 0 || data.type !== "major") return data.leads;
+  const contact = data.facts.find((fact) => fact.label.toUpperCase() === "CONTACT");
+  return contact ? [contact.value] : [];
+};
+const factsOf = (data: ProjectData) => {
+  if (data.facts.length > 0 || data.type !== "regular") return data.facts;
+  return [
+    { label: "WHEN", value: data.schedule ?? "" },
+    { label: "WHERE", value: data.detail ?? "" },
+    { label: "LED BY", value: data.leads.join(" & ") },
+  ].filter((fact) => fact.value);
+};
+
 // Every project the site has, from the site files. src/scripts/admin-projects.ts puts the edits from the
 // `project_details` table on top of these.
 const projects = await Promise.all(
@@ -50,12 +67,12 @@ const projects = await Promise.all(
     note: entry.data.note ?? "",
     // The popup shows this line even when the file does not set it, so the editor starts from what is shown.
     tag: entry.data.tag ?? (entry.data.type === "major" ? "Major project · open to everyone" : ""),
-    facts: entry.data.facts,
+    facts: factsOf(entry.data),
     description: (entry.body ?? "").trim(),
     schedule: entry.data.schedule ?? "",
     detail: entry.data.detail ?? "",
-    leads: entry.data.leads,
-    ctaLabel: entry.data.cta?.label ?? "",
+    leads: leadsOf(entry.data),
+    ctaLabel: entry.data.cta?.label ?? "Join the GroupMe",
     ctaHref: entry.data.cta?.href ?? "",
     photo: (await getImage({ src: entry.data.image, width: 80, height: 80, format: "webp" })).src,
     photoLarge: (await getImage({ src: entry.data.image, width: 480, height: 320, format: "webp" })).src,
@@ -810,6 +827,9 @@ const projects = await Promise.all(
                   <button class="drawer__remove" type="button" data-p-remove>
                     Delete project
                   </button>
+                  <button class="btn" type="button" data-p-preview-open>
+                    Preview
+                  </button>
                   <button class="btn" type="button" data-proj-close>
                     Cancel
                   </button>
@@ -880,6 +900,20 @@ const projects = await Promise.all(
     <template data-proj-group-template>
       <li class="proj__group"></li>
     </template>
+    <!-- A rough picture of the card and the popup, filled in from the open form by src/scripts/admin-projects.ts -->
+    <div class="pv" data-pv hidden>
+      <div class="pv__panel" role="dialog" aria-modal="true" aria-label="Preview">
+        <div class="pv__head">
+          <h2 class="pv__title">Preview</h2>
+          <button class="pv__close" type="button" data-pv-close aria-label="Close the preview">
+            ×
+          </button>
+        </div>
+        <p class="pv__note">Roughly how it will look. Nothing is saved until you press Save changes.</p>
+        <div data-pv-body></div>
+      </div>
+    </div>
+
     <template data-fact-template>
       <div class="fact">
         <textarea
@@ -2652,6 +2686,221 @@ const projects = await Promise.all(
     .note {
       margin-top: 16px;
       font-size: 12px;
+    }
+  }
+</style>
+
+<!-- Global, because the preview is built by the script and Astro’s scoped styles do not reach it -->
+<style is:global>
+  .pv {
+    position: fixed;
+    inset: 0;
+    z-index: 130;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgba(24, 24, 24, 0.6);
+  }
+
+  .pv[hidden] {
+    display: none;
+  }
+
+  .pv__panel {
+    width: min(860px, 100%);
+    max-height: 100%;
+    padding: 20px 24px 28px;
+    border-radius: 12px;
+    background: var(--color-white);
+    overflow-y: auto;
+  }
+
+  .pv__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .pv__title {
+    font-size: 22px;
+    font-weight: var(--weight-semibold);
+  }
+
+  .pv__close {
+    border: 0;
+    background: none;
+    font-size: 30px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .pv__note {
+    margin: 4px 0 16px;
+    color: var(--color-muted);
+    font-size: 13px;
+  }
+
+  .pv__label {
+    margin: 18px 0 8px;
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: var(--weight-bold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .pv__scope[data-accent="coral"] {
+    --accent: var(--color-coral);
+    --on-accent: var(--color-ink);
+  }
+
+  .pv__scope[data-accent="orange"] {
+    --accent: var(--color-orange);
+    --on-accent: var(--color-ink);
+  }
+
+  .pv__scope[data-accent="pink"] {
+    --accent: var(--color-pink);
+    --on-accent: var(--color-ink);
+  }
+
+  .pv__scope[data-accent="green"] {
+    --accent: var(--color-green);
+    --on-accent: var(--color-white);
+  }
+
+  .pv__card {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    max-width: 520px;
+    padding: 14px;
+    border-radius: 4px;
+    background: var(--color-peach);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+  }
+
+  .pv__card img {
+    flex: none;
+    width: 130px;
+    height: 104px;
+    border: 8px solid var(--color-white);
+    border-bottom-width: 22px;
+    object-fit: cover;
+  }
+
+  .pv__paper {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+    padding: 32px;
+    border-radius: 3px;
+    background: var(--color-peach);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  }
+
+  .pv__paper img {
+    flex: none;
+    width: 230px;
+    height: 184px;
+    border: 12px solid var(--color-white);
+    border-bottom-width: 36px;
+    object-fit: cover;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  }
+
+  .pv__body {
+    display: grid;
+    gap: 10px;
+    justify-items: start;
+    min-width: 0;
+  }
+
+  .pv__name {
+    font-size: 30px;
+    font-weight: var(--weight-semibold);
+    line-height: 1.2;
+  }
+
+  .pv__card .pv__name {
+    font-size: 20px;
+  }
+
+  .pv__jp,
+  .pv__lead {
+    margin-left: 10px;
+    font-size: 18px;
+  }
+
+  .pv__lead {
+    color: var(--color-red);
+    font-family: var(--font-hand);
+    font-size: 22px;
+  }
+
+  .pv__tag {
+    padding: 2px 8px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: var(--weight-bold);
+    text-transform: uppercase;
+  }
+
+  .pv__text {
+    display: grid;
+    gap: 8px;
+    color: var(--color-text-soft);
+    font-size: 15px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+
+  .pv__text p {
+    margin: 0;
+  }
+
+  .pv__facts {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    gap: 6px 12px;
+    margin: 0;
+    font-size: 14px;
+  }
+
+  .pv__facts dt {
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: var(--weight-bold);
+  }
+
+  .pv__facts dd {
+    margin: 0;
+    font-weight: var(--weight-semibold);
+  }
+
+  .pv__cta {
+    padding: 11px 24px;
+    border-radius: 999px;
+    background: var(--color-coral);
+    color: var(--color-white);
+    font-size: 14px;
+    font-weight: var(--weight-bold);
+  }
+
+  .pv__note-hand {
+    color: var(--color-red);
+    font-family: var(--font-hand);
+    font-size: 20px;
+  }
+
+  @media (max-width: 640px) {
+    .pv__paper {
+      flex-direction: column;
+      padding: 20px;
     }
   }
 </style>

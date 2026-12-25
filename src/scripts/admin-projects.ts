@@ -390,6 +390,99 @@ export function initProjects(client: SupabaseClient) {
   };
   $("[data-p-fact-add]", form).addEventListener("click", () => addFact());
 
+  // ---------- The preview ----------
+
+  const pv = $("[data-pv]");
+  const pvBody = $("[data-pv-body]");
+  const make = (tag: string, className: string, text = "") => {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
+  };
+
+  const openPreview = () => {
+    const title = titleEl.value.trim() || "Untitled";
+    const description = descriptionEl.value.trim();
+    const lead = leads.length > 0 ? leads.join(" & ") : "";
+    const photo = pendingPhoto ? previewUrl : (current?.photoLarge ?? "");
+    const schedule = scheduleEl.value.trim();
+    const headline =
+      type === "regular"
+        ? schedule
+        : tagEl.value.trim() || (type === "major" ? "Major project · open to everyone" : "");
+    const scope = make("div", "pv__scope");
+    scope.dataset.accent = type === "program" ? "coral" : accent;
+
+    const image = (src: string) => {
+      const img = document.createElement("img");
+      img.alt = "";
+      if (src) img.src = src;
+      return img;
+    };
+    const named = (cls: string, withLead: boolean) => {
+      const name = make("h3", cls, title);
+      if (type === "program" && titleJpEl.value.trim()) name.append(make("span", "pv__jp", titleJpEl.value.trim()));
+      if (withLead && lead) name.append(make("span", "pv__lead", `led by ${lead}`));
+      return name;
+    };
+
+    // The card, or the banner for the program
+    scope.append(
+      make("p", "pv__label", type === "program" ? "The banner on the Projects page" : "The card on the Projects page"),
+    );
+    const card = make("div", "pv__card");
+    const cardBody = make("div", "pv__body");
+    if (type === "program" && eyebrowEl.value.trim()) cardBody.append(make("p", "pv__tag", eyebrowEl.value.trim()));
+    if (type === "regular" && schedule) cardBody.append(make("p", "pv__tag", schedule));
+    cardBody.append(named("pv__name", false));
+    if (type === "regular") {
+      const line = [detailEl.value.trim(), lead ? `Led by ${lead}` : ""].filter(Boolean).join(" · ");
+      if (line) cardBody.append(make("p", "pv__text", line));
+    } else {
+      cardBody.append(make("p", "pv__text", description));
+    }
+    if (type === "program" && noteEl.value.trim()) cardBody.append(make("p", "pv__note-hand", noteEl.value.trim()));
+    card.append(image(photo), cardBody);
+    scope.append(card);
+
+    // The popup
+    scope.append(make("p", "pv__label", "When someone opens it"));
+    const paper = make("div", "pv__paper");
+    const body = make("div", "pv__body");
+    body.append(named("pv__name", true));
+    if (headline) body.append(make("p", "pv__tag", headline));
+    const text = make("div", "pv__text");
+    (description || "")
+      .split(/\n\s*\n/)
+      .filter(Boolean)
+      .forEach((part) => text.append(make("p", "", part)));
+    body.append(text);
+    const facts = [...factsEl.children]
+      .map((row) => ({
+        label: $<HTMLTextAreaElement>("[data-fact-label]", row as HTMLElement).value.trim(),
+        value: $<HTMLTextAreaElement>("[data-fact-value]", row as HTMLElement).value.trim(),
+      }))
+      .filter((fact) => fact.label && fact.value);
+    if (facts.length > 0) {
+      const list = make("dl", "pv__facts");
+      facts.forEach((fact) => list.append(make("dt", "", fact.label), make("dd", "", fact.value)));
+      body.append(list);
+    }
+    if (ctaLabelEl.value.trim()) body.append(make("span", "pv__cta", `${ctaLabelEl.value.trim()} →`));
+    paper.append(image(photo), body);
+    scope.append(paper);
+
+    pvBody.replaceChildren(scope);
+    pv.hidden = false;
+  };
+  $("[data-p-preview-open]", form).addEventListener("click", openPreview);
+  const closePreview = () => (pv.hidden = true);
+  $("[data-pv-close]", pv).addEventListener("click", closePreview);
+  pv.addEventListener("click", (event) => {
+    if (event.target === pv) closePreview();
+  });
+
   const closeDrawer = () => {
     if (drawer.hidden || drawer.dataset.closing !== undefined) return;
     drawer.dataset.closing = "";
@@ -465,7 +558,9 @@ export function initProjects(client: SupabaseClient) {
   drawer.querySelectorAll("[data-proj-close]").forEach((button) => button.addEventListener("click", closeDrawer));
   backdrop.addEventListener("click", closeDrawer);
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !drawer.hidden) closeDrawer();
+    if (event.key !== "Escape") return;
+    if (!pv.hidden) closePreview();
+    else if (!drawer.hidden) closeDrawer();
   });
   removeButton.addEventListener("click", () => current && void removeProject(current));
 
