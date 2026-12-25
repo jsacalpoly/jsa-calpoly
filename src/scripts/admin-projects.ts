@@ -262,13 +262,14 @@ export function initProjects(client: SupabaseClient) {
   const tagEl = $<HTMLInputElement>("[data-p-tag]", form);
   const descriptionEl = $<HTMLTextAreaElement>("[data-p-description]", form);
   const descriptionField = $("[data-p-description-field]", form);
-  const descriptionHint = $("[data-p-description-hint]", form);
   const leadsField = $("[data-p-leads-field]", form);
-  const leadsHint = $("[data-p-leads-hint]", form);
+  const ctaOn = $<HTMLButtonElement>("[data-p-cta-on]", form);
+  const ctaFields = $("[data-p-cta-fields]", form);
+  const ctaUrl = $("[data-p-cta-url]", form);
+  const ctaButtons = form.querySelectorAll<HTMLButtonElement>("[data-p-cta-to]");
   const factsEl = $("[data-p-facts]", form);
   const factTemplate = $<HTMLTemplateElement>("[data-fact-template]");
   const typePick = $("[data-p-typepick]", form);
-  const cardHeading = $("[data-p-card-heading]", form);
   const scheduleEl = $<HTMLInputElement>("[data-p-schedule]", form);
   const detailEl = $<HTMLInputElement>("[data-p-detail]", form);
   const leadsEl = $("[data-p-leads]", form);
@@ -278,6 +279,29 @@ export function initProjects(client: SupabaseClient) {
   const photoLabel = $("[data-p-photo-label]", form);
   const ctaLabelEl = $<HTMLInputElement>("[data-p-cta-label]", form);
   const ctaHrefEl = $<HTMLInputElement>("[data-p-cta-href]", form);
+
+  // The popup button: off means no button; "the GroupMe" means no link is stored (the site uses the GroupMe link).
+  let ctaTo: "groupme" | "link" = "groupme";
+  const showCta = () => {
+    ctaFields.hidden = ctaOn.getAttribute("aria-checked") !== "true";
+    ctaUrl.hidden = ctaTo !== "link";
+    ctaButtons.forEach((button) => button.setAttribute("aria-current", String(button.dataset.pCtaTo === ctaTo)));
+  };
+  ctaOn.addEventListener("click", () => {
+    ctaOn.setAttribute("aria-checked", String(ctaOn.getAttribute("aria-checked") !== "true"));
+    showCta();
+  });
+  ctaButtons.forEach((button) =>
+    button.addEventListener("click", () => {
+      ctaTo = button.dataset.pCtaTo as "groupme" | "link";
+      showCta();
+    }),
+  );
+  // What the button is, as the site will have it.
+  const readCta = () => {
+    const on = ctaOn.getAttribute("aria-checked") === "true";
+    return { label: on ? ctaLabelEl.value.trim() : "", href: on && ctaTo === "link" ? ctaHrefEl.value.trim() : "" };
+  };
   const activeEl = $<HTMLButtonElement>("[data-p-active]", form);
   const removeButton = $<HTMLButtonElement>("[data-p-remove]", form);
   const formError = $("[data-p-error]", form);
@@ -308,19 +332,8 @@ export function initProjects(client: SupabaseClient) {
     form.querySelectorAll<HTMLElement>("[data-for]").forEach((el) => {
       el.hidden = !el.dataset.for!.split(" ").includes(kind);
     });
-    cardHeading.textContent = kind === "program" ? "On the banner" : "On the card";
-    slot(kind === "regular" ? "popup-description" : "card-description").append(descriptionField);
-    descriptionHint.textContent =
-      kind === "program"
-        ? "Shown on the banner and in the popup."
-        : kind === "major"
-          ? "Shown on the card and in the popup."
-          : "Shown when someone opens the card.";
+    slot("card-description").append(descriptionField);
     slot(kind === "major" ? "popup-leads" : "card-leads").append(leadsField);
-    leadsHint.textContent =
-      kind === "major"
-        ? "Shown as “led by …” next to the title in the popup."
-        : "Shown as “Led by …” on the card and in the popup.";
   };
 
   const pick = (buttons: NodeListOf<HTMLButtonElement>, attr: string, value: string, pressed = "aria-current") =>
@@ -469,7 +482,7 @@ export function initProjects(client: SupabaseClient) {
       facts.forEach((fact) => list.append(make("dt", "", fact.label), make("dd", "", fact.value)));
       body.append(list);
     }
-    if (ctaLabelEl.value.trim()) body.append(make("span", "pv__cta", `${ctaLabelEl.value.trim()} →`));
+    if (readCta().label) body.append(make("span", "pv__cta", `${readCta().label} →`));
     paper.append(image(photo), body);
     scope.append(paper);
 
@@ -537,6 +550,9 @@ export function initProjects(client: SupabaseClient) {
     photoLabel.textContent = project ? "Replace photo" : "Choose photo";
     ctaLabelEl.value = project?.ctaLabel ?? "";
     ctaHrefEl.value = project?.ctaHref ?? "";
+    ctaOn.setAttribute("aria-checked", String(Boolean(project?.ctaLabel)));
+    ctaTo = project?.ctaHref ? "link" : "groupme";
+    showCta();
     activeEl.setAttribute("aria-checked", String((project?.status ?? "active") === "active"));
     removeButton.hidden = !project;
     showFormError("");
@@ -572,8 +588,11 @@ export function initProjects(client: SupabaseClient) {
     const title = titleEl.value.trim();
     if (!title) return showFormError("Give the project a title.");
     if (!descriptionEl.value.trim()) return showFormError("Add a short description.");
-    const ctaLabel = ctaLabelEl.value.trim();
-    const ctaHref = ctaHrefEl.value.trim();
+    const { label: ctaLabel, href: ctaHref } = readCta();
+    if (ctaOn.getAttribute("aria-checked") === "true" && !ctaLabel)
+      return showFormError("Add the button text, or turn the button off.");
+    if (ctaOn.getAttribute("aria-checked") === "true" && ctaTo === "link" && !ctaHref)
+      return showFormError("Paste the link the button opens, or choose the GroupMe.");
     if (ctaHref) {
       try {
         if (new URL(ctaHref).protocol !== "https:") throw new Error();

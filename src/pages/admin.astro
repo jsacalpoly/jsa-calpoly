@@ -608,9 +608,6 @@ const projects = await Promise.all(
                         Program
                       </button>
                     </div>
-                    <span class="field__hint">
-                      Major projects are the big paper cards, regular ones the small recurring meetups.
-                    </span>
                   </div>
 
                   <div class="field__pair">
@@ -625,7 +622,7 @@ const projects = await Promise.all(
                       ></textarea>
                     </label>
                     <label class="field" data-for="program">
-                      <span class="field__label">Japanese title (optional)</span>
+                      <span class="field__label">Japanese title</span>
                       <textarea
                         class="field__input field__input--grow"
                         rows="1"
@@ -636,170 +633,87 @@ const projects = await Promise.all(
                     </label>
                   </div>
 
-                  <div class="group-block">
-                    <p class="group-block__label" data-p-card-heading>
-                      On the card
-                    </p>
-                    <label class="field" data-for="program">
-                      <span class="field__label">Small label above the title</span>
-                      <textarea
-                        class="field__input field__input--grow"
-                        rows="1"
-                        maxlength="60"
-                        data-grow
-                        data-p-eyebrow
-                      ></textarea>
-                    </label>
-                    <div class="field" data-for="major regular">
-                      <span class="field__label">Color</span>
-                      <div class="swatches" role="group" aria-label="Color">
-                        <button class="swatch" type="button" data-p-accent="coral" aria-pressed="false">
-                          Coral
-                        </button>
-                        <button class="swatch" type="button" data-p-accent="orange" aria-pressed="false">
-                          Orange
-                        </button>
-                        <button class="swatch" type="button" data-p-accent="pink" aria-pressed="false">
-                          Pink
-                        </button>
-                        <button class="swatch" type="button" data-p-accent="green" aria-pressed="false">
-                          Green
-                        </button>
-                      </div>
-                    </div>
-                    <div class="slot" data-slot="card-description"></div>
-                    <label class="field" data-for="program">
-                      <span class="field__label">Handwritten line</span>
-                      <textarea
-                        class="field__input field__input--grow"
-                        rows="1"
-                        maxlength="80"
-                        data-grow
-                        data-p-note
-                      ></textarea>
-                    </label>
-                    <div class="field__pair" data-for="regular">
-                      <label class="field">
-                        <span class="field__label">When</span>
-                        <textarea
-                          class="field__input field__input--grow"
-                          rows="1"
-                          maxlength="120"
-                          data-grow
-                          data-p-schedule
-                        ></textarea>
-                        <span class="field__hint">Also the highlighted line at the top of the popup.</span>
-                      </label>
-                      <label class="field">
-                        <span class="field__label">Where / how</span>
-                        <textarea
-                          class="field__input field__input--grow"
-                          rows="1"
-                          maxlength="120"
-                          data-grow
-                          data-p-detail
-                        ></textarea>
-                      </label>
-                    </div>
-                    <div class="slot" data-slot="card-leads"></div>
-                    <div class="field">
-                      <span class="field__label">Photo</span>
-                      <div class="cover">
-                        <img class="cover__img" alt="" data-p-photo-preview />
-                        <div class="cover__side">
-                          <label class="btn cover__btn">
-                            <span data-p-photo-label>Replace photo</span>
-                            <input
-                              class="sr-only"
-                              type="file"
-                              accept="image/jpeg,image/png,image/webp"
-                              data-p-photo-file
-                            />
-                          </label>
-                          <p class="field__hint">JPG or PNG, landscape works best.</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                  <label class="field" data-for="program">
+                    <span class="field__label">Small label above the title</span>
+                    <textarea
+                      class="field__input field__input--grow"
+                      rows="1"
+                      maxlength="60"
+                      data-grow
+                      data-p-eyebrow
+                    ></textarea>
+                  </label>
 
-                  <div class="group-block">
-                    <p class="group-block__label">In the popup</p>
-                    <div class="slot" data-slot="popup-description"></div>
-                    <label class="field" data-for="major program">
-                      <span class="field__label">Headline (optional)</span>
+                  <div class="slot" data-slot="card-description"></div>
+
+                  <label class="field" data-for="program">
+                    <span class="field__label">Handwritten line</span>
+                    <textarea
+                      class="field__input field__input--grow"
+                      rows="1"
+                      maxlength="80"
+                      data-grow
+                      data-p-note
+                    ></textarea>
+                  </label>
+
+                  <div class="field__pair" data-for="regular">
+                    <label class="field">
+                      <span class="field__label">When</span>
                       <textarea
                         class="field__input field__input--grow"
                         rows="1"
                         maxlength="120"
                         data-grow
-                        data-p-tag
+                        data-p-schedule
                       ></textarea>
-                      <span class="field__hint">
-                        The highlighted line at the top, like “Major project · slightly on hold”.
-                      </span>
                     </label>
-                    <div class="slot" data-slot="popup-leads"></div>
-                    <div class="field">
-                      <span class="field__label">Detail rows</span>
-                      <div class="facts" data-p-facts></div>
-                      <button class="btn facts__add" type="button" data-p-fact-add>
-                        + Add a row
+                    <label class="field">
+                      <span class="field__label">Where / how</span>
+                      <textarea
+                        class="field__input field__input--grow"
+                        rows="1"
+                        maxlength="120"
+                        data-grow
+                        data-p-detail
+                      ></textarea>
+                    </label>
+                  </div>
+                  <div class="slot" data-slot="card-leads"></div>
+
+                  <div class="field" data-for="major regular">
+                    <span class="field__label">Color</span>
+                    <div class="swatches" role="group" aria-label="Color">
+                      <button class="swatch" type="button" data-p-accent="coral" aria-pressed="false">
+                        Coral
                       </button>
-                      <span class="field__hint">
-                        Small label and value lines under the text, like CONTACT and Kai, or INSTAGRAM and @mainly.kai.
-                      </span>
-                    </div>
-                    <div class="field__pair">
-                      <label class="field">
-                        <span class="field__label">Button text</span>
-                        <textarea
-                          class="field__input field__input--grow"
-                          rows="1"
-                          maxlength="60"
-                          data-grow
-                          data-p-cta-label
-                        ></textarea>
-                      </label>
-                      <label class="field">
-                        <span class="field__label">Button link</span>
-                        <input
-                          class="field__input"
-                          type="url"
-                          placeholder="Leave empty for the GroupMe"
-                          autocomplete="off"
-                          data-p-cta-href
-                        />
-                      </label>
+                      <button class="swatch" type="button" data-p-accent="orange" aria-pressed="false">
+                        Orange
+                      </button>
+                      <button class="swatch" type="button" data-p-accent="pink" aria-pressed="false">
+                        Pink
+                      </button>
+                      <button class="swatch" type="button" data-p-accent="green" aria-pressed="false">
+                        Green
+                      </button>
                     </div>
                   </div>
 
-                  <!-- Moved by the script into the card or popup section, depending on the kind of project -->
-                  <div class="slot" hidden>
-                    <label class="field" data-p-description-field>
-                      <span class="field__label">Description</span>
-                      <textarea
-                        class="field__input field__input--area"
-                        rows="4"
-                        maxlength="1000"
-                        data-p-description
-                        data-grow
-                      ></textarea>
-                      <span class="field__hint" data-p-description-hint></span>
-                    </label>
-                    <div class="field" data-p-leads-field data-for="major regular">
-                      <span class="field__label">Leads</span>
-                      <div class="leads" data-p-leads>
-                        <input
-                          class="leads__add"
-                          type="text"
-                          maxlength="40"
-                          placeholder="+ Add a name"
-                          autocomplete="off"
-                          aria-label="Add a lead"
-                          data-p-lead-input
-                        />
+                  <div class="field">
+                    <span class="field__label">Photo</span>
+                    <div class="cover">
+                      <img class="cover__img" alt="" data-p-photo-preview />
+                      <div class="cover__side">
+                        <label class="btn cover__btn">
+                          <span data-p-photo-label>Replace photo</span>
+                          <input
+                            class="sr-only"
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            data-p-photo-file
+                          />
+                        </label>
                       </div>
-                      <span class="field__hint" data-p-leads-hint></span>
                     </div>
                   </div>
 
@@ -814,9 +728,106 @@ const projects = await Promise.all(
                     ></button>
                     <div>
                       <p class="switch-row__label">Show on the Projects page</p>
-                      <p class="field__hint">
-                        Turn off to pause it. A paused project stays in this list but is hidden from the site.
-                      </p>
+                      <p class="field__hint">Turn off to hide it from the site.</p>
+                    </div>
+                  </div>
+
+                  <details class="more">
+                    <summary class="more__summary">More for the popup (optional)</summary>
+                    <div class="more__body">
+                      <label class="field" data-for="major program">
+                        <span class="field__label">Headline</span>
+                        <textarea
+                          class="field__input field__input--grow"
+                          rows="1"
+                          maxlength="120"
+                          data-grow
+                          placeholder="The highlighted line at the top"
+                          data-p-tag
+                        ></textarea>
+                      </label>
+                      <div class="slot" data-slot="popup-leads"></div>
+                      <div class="field">
+                        <span class="field__label">Detail rows</span>
+                        <div class="facts" data-p-facts></div>
+                        <button class="btn facts__add" type="button" data-p-fact-add>
+                          + Add a row
+                        </button>
+                      </div>
+                      <div class="field">
+                        <div class="switch-row">
+                          <button
+                            class="switch"
+                            type="button"
+                            role="switch"
+                            aria-checked="false"
+                            data-p-cta-on
+                            aria-label="Show a button"
+                          ></button>
+                          <p class="switch-row__label">Show a button at the bottom</p>
+                        </div>
+                        <div class="cta" data-p-cta-fields hidden>
+                          <label class="field">
+                            <span class="field__label">Button text</span>
+                            <textarea
+                              class="field__input field__input--grow"
+                              rows="1"
+                              maxlength="60"
+                              data-grow
+                              data-p-cta-label
+                            ></textarea>
+                          </label>
+                          <div class="field">
+                            <span class="field__label">The button opens</span>
+                            <div class="seg" role="group" aria-label="The button opens">
+                              <button class="seg__btn" type="button" data-p-cta-to="groupme" aria-current="true">
+                                The GroupMe
+                              </button>
+                              <button class="seg__btn" type="button" data-p-cta-to="link" aria-current="false">
+                                Another link
+                              </button>
+                            </div>
+                          </div>
+                          <label class="field" data-p-cta-url hidden>
+                            <span class="field__label">Link</span>
+                            <input
+                              class="field__input"
+                              type="url"
+                              placeholder="https://"
+                              autocomplete="off"
+                              data-p-cta-href
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+                  </details>
+
+                  <!-- Moved by the script into the form depending on the kind of project -->
+                  <div class="slot" hidden>
+                    <label class="field" data-p-description-field>
+                      <span class="field__label">Description</span>
+                      <textarea
+                        class="field__input field__input--area"
+                        rows="4"
+                        maxlength="1000"
+                        data-p-description
+                        data-grow
+                      ></textarea>
+                    </label>
+                    <div class="field" data-p-leads-field data-for="major regular">
+                      <span class="field__label">Leads</span>
+                      <div class="leads" data-p-leads>
+                        <input
+                          class="leads__add"
+                          type="text"
+                          maxlength="40"
+                          placeholder="+ Add a name"
+                          autocomplete="off"
+                          aria-label="Add a lead"
+                          data-p-lead-input
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -2036,6 +2047,34 @@ const projects = await Promise.all(
     overflow: hidden;
     resize: none;
     line-height: 1.4;
+  }
+
+  .more {
+    border-top: 1px solid #e5e5e5;
+    padding-top: 4px;
+  }
+
+  .more__summary {
+    padding: 12px 0;
+    font-weight: var(--weight-medium);
+    cursor: pointer;
+  }
+
+  .more__body {
+    display: grid;
+    gap: 20px;
+    padding-bottom: 8px;
+  }
+
+  .cta {
+    display: grid;
+    gap: 16px;
+    margin-top: 12px;
+  }
+
+  .cta[hidden],
+  .cta [hidden] {
+    display: none;
   }
 
   .facts {
