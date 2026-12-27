@@ -2763,10 +2763,21 @@ const projects = await Promise.all(
       animation-name: drawer-in-up;
     }
 
-    .drawer__head,
-    .drawer__body,
+    .drawer__head {
+      padding: 12px 16px 4px;
+    }
+
+    .drawer__heading {
+      font-size: 18px;
+    }
+
+    .drawer__body {
+      gap: 12px;
+      padding: 8px 16px 14px;
+    }
+
     .drawer__foot {
-      padding-inline: 20px;
+      padding: 10px 16px max(10px, env(safe-area-inset-bottom));
     }
 
     .drawer__form {
@@ -2780,9 +2791,53 @@ const projects = await Promise.all(
       overscroll-behavior: contain;
     }
 
+    /* Fields, compact. The text stays at 16px: an iPhone zooms the whole page in on anything smaller. */
+    .field {
+      gap: 4px;
+    }
+
+    .field__label,
+    .switch-row__label {
+      font-size: 13px;
+    }
+
+    .field__hint {
+      font-size: 12px;
+    }
+
+    .field__input,
+    .search input,
+    .leads__add {
+      font-size: 16px;
+    }
+
+    .field__input {
+      min-width: 0;
+      min-height: 40px;
+      padding: 7px 10px;
+      line-height: 24px;
+    }
+
+    .field__input--grow {
+      line-height: 24px;
+    }
+
+    .field__input--area {
+      min-height: 72px;
+    }
+
+    /* iPhones draw date and time boxes wider than their column, and collapse empty ones. */
+    .field__input[type="date"],
+    .field__input[type="time"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 40px;
+    }
+
     .field__pair {
       flex-direction: column;
       align-items: stretch;
+      gap: 12px;
     }
 
     .field__pair > .field {
@@ -2790,32 +2845,86 @@ const projects = await Promise.all(
       min-width: 0;
     }
 
-    /* The footer buttons stack: the main action on top, then Preview and Cancel side by side, then Delete. */
-    .drawer__foot {
-      flex-wrap: wrap;
+    /* Short fields share a line: start and end time, and an album's date and its switch. */
+    .field__pair[data-times],
+    [data-drawer] .field__pair {
+      flex-direction: row;
       gap: 10px;
     }
 
+    [data-drawer] .field__pair .switch-row {
+      align-self: flex-end;
+      align-items: center;
+      min-height: 40px;
+    }
+
+    [data-drawer] .field__pair .field__hint {
+      display: none;
+    }
+
+    .group-block {
+      gap: 12px;
+    }
+
+    .group-block__label {
+      display: none;
+    }
+
+    .repeat {
+      gap: 10px;
+      padding: 10px 12px;
+    }
+
+    .repeat__more {
+      gap: 8px;
+    }
+
+    .looks,
+    .swatches {
+      gap: 8px 6px;
+    }
+
+    .cover {
+      gap: 12px;
+    }
+
+    .cover__img {
+      width: 72px;
+      height: 52px;
+    }
+
+    .leads__add {
+      width: 160px;
+    }
+
+    .more__summary {
+      padding: 8px 0;
+      font-size: 14px;
+    }
+
+    .more__body {
+      gap: 12px;
+    }
+
+    .fact {
+      grid-template-columns: 92px minmax(0, 1fr) auto;
+      gap: 6px;
+    }
+
+    /* The footer is one line, Delete on the left. It wraps only on very narrow phones. */
+    .drawer__foot {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
     .drawer__foot .btn {
-      flex: 1 1 0;
-      justify-content: center;
-    }
-
-    .drawer__foot .btn--primary {
-      order: 1;
-      flex-basis: 100%;
-    }
-
-    .drawer__foot .btn:not(.btn--primary) {
-      order: 2;
+      min-height: 40px;
+      padding-inline: 10px;
     }
 
     .drawer__remove {
-      order: 3;
-      flex: 1 1 100%;
-      margin-right: 0;
-      padding: 8px 0 0;
-      text-align: center;
+      min-height: 40px;
+      font-size: 13px;
     }
 
     .tabs {
@@ -2942,6 +3051,7 @@ const projects = await Promise.all(
       font-size: 12px;
     }
   }
+
   /* The narrowest phones have no room for the time beside Hide, so it gets a line of its own. */
   @media (max-width: 359px) {
     .cal {
