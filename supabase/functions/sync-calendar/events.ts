@@ -79,7 +79,9 @@ export function toGoogleEvent(row: Row): GoogleEvent | null {
   if (times) {
     const at = (dateTime: string) => ({ dateTime, timeZone: TIME_ZONE });
     start = at(`${date}T${times.start}:00`);
-    end = at(times.end ? `${date}T${times.end}:00` : addHour(date, times.start));
+    // An older typed time can run to midnight or past it, so its end is on the next day.
+    const endDay = times.end && times.end <= times.start ? addDays(date, 1) : date;
+    end = at(times.end ? `${endDay}T${times.end}:00` : addHour(date, times.start));
   } else {
     // Google's all-day end is the day after the last one.
     const last = isBreak && !row.repeat_weekly ? (row.end_date ?? date) : date;

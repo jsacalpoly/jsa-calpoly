@@ -51,7 +51,7 @@ Until this is set up, album edits still save, and show on the Photos page after 
 3. Google Calendar: in the new calendar's sharing, add the service account's email address with **Make changes to events**.
 4. Supabase: **Edge Functions → Deploy a new function** (via the editor), name it `sync-calendar`, add the files `index.ts`, `sync.ts` and `events.ts` from `supabase/functions/sync-calendar`, and deploy.
 5. Supabase: **Edge Functions → Secrets**, add `GOOGLE_CALENDAR_ID` and `GOOGLE_SERVICE_ACCOUNT` (the whole contents of the key file). Then delete the downloaded file.
-6. In the site's code, set `SYNC_FUNCTION` in `src/scripts/admin-shared.ts` to the name at the end of the function's URL, and `GOOGLE_CALENDAR_ID` in `src/data/googleCalendar.ts` to the Calendar ID. The button shows on the Calendar page once the ID is set.
+6. In the site's code, set `SYNC_FUNCTION` in `src/scripts/admin-shared.ts` to the name at the end of the function's URL, and `GOOGLE_CALENDAR_ID` in `src/data/googleCalendar.ts` to the Calendar ID. The button and the syncing both turn on once the ID is set.
 7. Save any event on the admin page. That first save fills the calendar.
 
 **Featured albums.** An album marked `featured: true` is shown in the open "Featured albums" row, so anyone can open it. Keep its public link in the file, and keep the row to 3-5 albums:

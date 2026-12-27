@@ -70,3 +70,7 @@ test("old text times match the website's reading", () => {
     assert.equal(at({ ...untimed, time })!.start.dateTime, `2026-11-11T${site.start}:00`);
   }
 });
+
+test("an old text time ending at or after midnight ends the next day", () => {
+  assert.equal(at({ ...untimed, time: "9 PM – 12 AM" })!.end.dateTime, "2026-11-12T00:00:00");
+});

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { GOOGLE_CALENDAR_ID } from "../data/googleCalendar.ts";
 
 // Small helpers shared by the editors on the admin page.
 
@@ -44,8 +45,13 @@ function createToast(toast: HTMLElement) {
 }
 
 /** Copies the calendar into Google. Call the returned function after a save. One copy runs at a time, and a save made
- *  while it runs is followed by one more, so the last change always reaches Google. */
-export function createCalendarSync(client: SupabaseClient, toast: HTMLElement) {
+ *  while it runs is followed by one more, so the last change always reaches Google. Until a calendar is connected
+ *  (no ID yet) it does nothing, so saving does not report a failure. */
+export function createCalendarSync(
+  client: SupabaseClient,
+  toast: HTMLElement,
+  connected = Boolean(GOOGLE_CALENDAR_ID),
+) {
   const show = createToast(toast);
   let running = false;
   let again = false;
@@ -64,6 +70,7 @@ export function createCalendarSync(client: SupabaseClient, toast: HTMLElement) {
     } else show("Google Calendar updated.");
   };
   return () => {
+    if (!connected) return;
     if (running) again = true;
     else void run();
   };

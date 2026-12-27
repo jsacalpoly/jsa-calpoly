@@ -7,11 +7,11 @@ mock.timers.enable({ apis: ["setTimeout"] });
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 /** A client whose function calls stay open until the test answers them. */
-function setup() {
+function setup(connected = true) {
   const answers: ((value: unknown) => void)[] = [];
   const client = { functions: { invoke: () => new Promise((resolve) => answers.push(resolve)) } };
   const toast = { textContent: "", dataset: {} as Record<string, string>, hidden: true };
-  const sync = createCalendarSync(client as never, toast as never);
+  const sync = createCalendarSync(client as never, toast as never, connected);
   const answer = async (value: unknown = { data: { failed: [] }, error: null }) => {
     answers.shift()!(value);
     await settle();
@@ -53,4 +53,11 @@ test("says so when the function fails or Google rejects an event", async () => {
     assert.equal(toast.textContent, failed);
     assert.equal(toast.dataset.state, "failed");
   }
+});
+
+test("does nothing until a Google calendar is connected", () => {
+  const { sync, toast, answers } = setup(false);
+  sync();
+  assert.equal(answers.length, 0);
+  assert.equal(toast.hidden, true);
 });
