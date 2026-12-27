@@ -8,6 +8,7 @@ import {
   type CalendarRow,
   type PresetId,
 } from "../utils/calendar";
+import { focusPanel } from "./admin-shared";
 
 // The Calendar editor on the admin page. The events are rows in the `calendar_events` table: everyone can read them,
 // only admins can change them (see supabase/schema.sql). The Calendar page asks for the rows every time it opens, so an
@@ -301,7 +302,7 @@ export function initCalendar(client: SupabaseClient) {
     showFormError("");
     backdrop.hidden = false;
     drawer.hidden = false;
-    titleEl.focus();
+    focusPanel(drawer, titleEl);
   };
 
   $("[data-cal-add]").addEventListener("click", () => openDrawer(null));

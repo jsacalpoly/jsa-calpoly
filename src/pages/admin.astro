@@ -2398,7 +2398,19 @@ const projects = await Promise.all(
     font-size: 13px;
   }
 
+  /* Phone, from the mobile Figma frame: a compact row (handle, photo, name, when, chevron). The whole row opens the
+     editor; Delete lives inside it. */
   @media (max-width: 768px) {
+    [data-proj-panel] .panel__head {
+      flex-direction: row;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+
+    [data-proj-panel] .tools {
+      flex: none;
+    }
+
     .proj--head {
       display: none;
     }
@@ -2408,29 +2420,72 @@ const projects = await Promise.all(
     }
 
     .proj {
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 6px 12px;
+      position: relative;
+      grid-template-columns: 20px minmax(0, 1fr) auto 16px;
+      grid-template-areas:
+        "handle title status chev"
+        "handle when status chev";
+      gap: 2px 10px;
       padding: 12px 14px;
     }
 
+    .proj::after {
+      content: "›";
+      grid-area: chev;
+      align-self: center;
+      color: var(--color-muted);
+      font-size: 22px;
+      line-height: 1;
+    }
+
     .proj__order {
-      grid-column: 2;
-      grid-row: 1;
-      justify-self: end;
+      z-index: 1;
+      grid-area: handle;
+      align-self: center;
+    }
+
+    .proj__order [data-order] {
+      display: none;
+    }
+
+    .proj__handle {
+      padding: 8px 0;
     }
 
     .proj__title {
-      grid-column: 1;
-      grid-row: 1;
+      grid-area: title;
     }
 
-    .proj__when,
+    .proj__title::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+
+    .proj__thumb {
+      width: 36px;
+      height: 36px;
+      border-radius: 6px;
+    }
+
+    .proj__when {
+      grid-area: when;
+      padding-left: 46px;
+      font-size: 12px;
+    }
+
+    .proj__when--none {
+      display: none;
+    }
+
     .proj__status {
-      grid-column: 1 / -1;
+      grid-area: status;
+      align-self: center;
     }
 
+    .proj:not(.proj--paused) .proj__status,
     .proj .album__actions {
-      grid-column: 1 / -1;
+      display: none;
     }
   }
 
@@ -2500,6 +2555,10 @@ const projects = await Promise.all(
       gap: 10px;
     }
 
+    .tools .seg {
+      width: 100%;
+    }
+
     .seg__btn {
       flex: 1;
       padding: 6px 12px;
@@ -2520,87 +2579,352 @@ const projects = await Promise.all(
       padding: 12px 14px;
     }
 
-    .album__link {
-      grid-column: 1 / -1;
-      font-size: 13px;
+    /* Phone rows, from the mobile Figma frames: compact, the whole row opens the editor, a chevron on the right. */
+    [data-etab-panel="albums"] .panel__head,
+    [data-etab-panel="calendar"] .panel__head {
+      position: relative;
+      padding-right: 96px;
     }
 
-    .album__actions {
-      grid-column: 1 / -1;
+    [data-cal-add],
+    [data-add] {
+      position: absolute;
+      top: 16px;
+      right: 14px;
+    }
+
+    .album {
+      position: relative;
+      grid-template-columns: minmax(0, 1fr) 16px;
+      gap: 4px 10px;
+      padding: 12px 14px;
+    }
+
+    .album::after,
+    .cal::after {
+      content: "›";
+      grid-column: 2;
+      grid-row: 1 / span 3;
+      align-self: center;
+      color: var(--color-muted);
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .album__event::after,
+    .cal__title::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+
+    .album__link {
+      grid-column: 1;
+      padding-left: 62px;
+      font-size: 12px;
+    }
+
+    /* The link itself is long; the row only says whether there is one. */
+    .album__link[data-state="linked"] {
+      font-size: 0;
+    }
+
+    .album__link[data-state="linked"]::after {
+      content: "Linked";
+      font-size: 12px;
+    }
+
+    .album__actions,
+    .cal [data-edit],
+    .cal [data-delete] {
+      display: none;
     }
 
     .cal--head {
       display: none;
     }
 
+    /* Two lines a row: title and date, then look, time and Hide. */
     .cal {
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 6px 12px;
-      padding: 12px 14px;
+      position: relative;
+      grid-template-columns: auto minmax(0, 1fr) auto 16px;
+      grid-template-areas:
+        "title title date chev"
+        "look time act chev";
+      gap: 6px 8px;
+      padding: 10px 14px;
+    }
+
+    .cal::after {
+      grid-area: chev;
     }
 
     .cal__title {
-      grid-column: 1;
-      grid-row: 1;
-    }
-
-    .cal__look {
-      grid-column: 2;
-      grid-row: 1;
+      grid-area: title;
+      font-size: 15px;
+      line-height: 22px;
     }
 
     .cal__date {
-      grid-column: 1 / -1;
-      grid-row: 2;
+      grid-area: date;
+      align-items: flex-end;
+      text-align: right;
+      font-size: 12px;
     }
 
+    .cal__date .cal__note {
+      display: none;
+    }
+
+    .cal__look {
+      grid-area: look;
+    }
+
+    .cal__look .look {
+      padding: 1px 7px;
+      font-size: 11px;
+    }
+
+    /* One line: a long place is cut off here and shown in full in the editor. */
     .cal__time {
-      grid-column: 1 / -1;
-      grid-row: 3;
+      display: block;
+      grid-area: time;
+      overflow: hidden;
+      font-size: 12px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
+    .cal__time [data-place]:not(:empty) {
+      margin-left: 4px;
+    }
+
+    .cal__time [data-place]:not(:empty)::before {
+      content: "· ";
+    }
+
+    /* Hide sits above the tap-anywhere layer, as a button of its own so it is not mistaken for part of the row. */
     .cal .album__actions {
-      grid-column: 1 / -1;
-      grid-row: 4;
+      position: relative;
+      z-index: 1;
+      display: flex;
+      grid-area: act;
+      justify-content: flex-end;
     }
 
-    .cal {
+    .cal [data-hide] {
       position: relative;
+      min-width: 56px;
+      padding: 3px 10px;
+      border: 1px solid #ccc;
+      border-radius: 999px;
+      background: var(--color-white);
+      font-size: 12px;
+      text-decoration: none;
+    }
+
+    /* Easier to hit than it looks. */
+    .cal [data-hide]::before {
+      content: "";
+      position: absolute;
+      inset: -8px -6px;
     }
 
     .panel[data-cal-mode="past"] .cal {
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: auto minmax(0, 1fr) auto 16px;
     }
 
-    /* On a phone the tick box sits at the end of the Edit / Delete line */
+    .panel[data-cal-mode="past"] .cal .album__actions {
+      display: none;
+    }
+
+    /* Past events have no Hide button; the tick box takes its place. */
     .panel[data-cal-mode="past"] .cal__select {
-      position: absolute;
-      right: 14px;
-      bottom: 14px;
+      position: relative;
+      z-index: 1;
+      grid-area: act;
+      justify-content: flex-end;
     }
 
     .selectbar {
       padding-inline: 14px;
     }
 
-    /* On phones the panel is a sheet that comes up from the bottom */
+    /* On phones the panel is a sheet that comes up from the bottom. It is a column with a maximum height, so the form
+       inside shrinks to fit and its body scrolls (a percentage height inside a max-height box would not). */
     .drawer {
+      display: flex;
+      flex-direction: column;
       top: auto;
       left: 0;
       width: auto;
-      max-height: 92vh;
+      max-height: 92dvh;
       border-radius: 16px 16px 0 0;
       animation-name: drawer-in-up;
     }
 
-    .drawer__head,
-    .drawer__body,
+    .drawer__head {
+      padding: 12px 16px 4px;
+    }
+
+    .drawer__heading {
+      font-size: 18px;
+    }
+
+    .drawer__body {
+      gap: 12px;
+      padding: 8px 16px 14px;
+    }
+
     .drawer__foot {
-      padding-inline: 20px;
+      padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+    }
+
+    .drawer__form {
+      flex: 1 1 auto;
+      height: auto;
+      min-height: 0;
+    }
+
+    .drawer__body {
+      min-height: 0;
+      overscroll-behavior: contain;
+    }
+
+    /* Fields, compact. The text stays at 16px: an iPhone zooms the whole page in on anything smaller. */
+    .field {
+      gap: 4px;
+    }
+
+    .field__label,
+    .switch-row__label {
+      font-size: 13px;
+    }
+
+    .field__hint {
+      font-size: 12px;
+    }
+
+    .field__input,
+    .search input,
+    .leads__add {
+      font-size: 16px;
+    }
+
+    .field__input {
+      min-width: 0;
+      min-height: 40px;
+      padding: 7px 10px;
+      line-height: 24px;
+    }
+
+    .field__input--grow {
+      line-height: 24px;
+    }
+
+    .field__input--area {
+      min-height: 72px;
+    }
+
+    /* iPhones draw date and time boxes wider than their column, and collapse empty ones. */
+    .field__input[type="date"],
+    .field__input[type="time"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 40px;
     }
 
     .field__pair {
       flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }
+
+    .field__pair > .field {
+      width: 100%;
+      min-width: 0;
+    }
+
+    /* Short fields share a line: start and end time, and an album's date and its switch. */
+    .field__pair[data-times],
+    [data-drawer] .field__pair {
+      flex-direction: row;
+      gap: 10px;
+    }
+
+    [data-drawer] .field__pair .switch-row {
+      align-self: flex-end;
+      align-items: center;
+      min-height: 40px;
+    }
+
+    [data-drawer] .field__pair .field__hint {
+      display: none;
+    }
+
+    .group-block {
+      gap: 12px;
+    }
+
+    .group-block__label {
+      display: none;
+    }
+
+    .repeat {
+      gap: 10px;
+      padding: 10px 12px;
+    }
+
+    .repeat__more {
+      gap: 8px;
+    }
+
+    .looks,
+    .swatches {
+      gap: 8px 6px;
+    }
+
+    .cover {
+      gap: 12px;
+    }
+
+    .cover__img {
+      width: 72px;
+      height: 52px;
+    }
+
+    .leads__add {
+      width: 160px;
+    }
+
+    .more__summary {
+      padding: 8px 0;
+      font-size: 14px;
+    }
+
+    .more__body {
+      gap: 12px;
+    }
+
+    .fact {
+      grid-template-columns: 92px minmax(0, 1fr) auto;
+      gap: 6px;
+    }
+
+    /* The footer is one line, Delete on the left. It wraps only on very narrow phones. */
+    .drawer__foot {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .drawer__foot .btn {
+      min-height: 40px;
+      padding-inline: 10px;
+    }
+
+    .drawer__remove {
+      min-height: 40px;
+      font-size: 13px;
     }
 
     .tabs {
@@ -2725,6 +3049,16 @@ const projects = await Promise.all(
     .note {
       margin-top: 16px;
       font-size: 12px;
+    }
+  }
+
+  /* The narrowest phones have no room for the time beside Hide, so it gets a line of its own. */
+  @media (max-width: 359px) {
+    .cal {
+      grid-template-areas:
+        "title title date chev"
+        "look look act chev"
+        "time time time chev";
     }
   }
 </style>

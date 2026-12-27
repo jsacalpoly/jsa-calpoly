@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createPublisher, shrink, slugify } from "./admin-shared";
+import { createPublisher, focusPanel, shrink, slugify } from "./admin-shared";
 
 // The Projects editor on the admin page. The projects themselves are written as files in the site; the rows in the
 // `project_details` table sit on top of them (changed text, a new photo or order, a paused or removed project, a new
@@ -143,7 +143,9 @@ export function initProjects(client: SupabaseClient) {
         $("[data-order]", row).textContent = String(index + 1);
         $<HTMLImageElement>("[data-thumb]", row).src = project.photo;
         $("[data-title]", row).textContent = project.title;
-        $("[data-when]", row).textContent = project.schedule || "—";
+        const when = $("[data-when]", row);
+        when.textContent = project.schedule || "—";
+        when.classList.toggle("proj__when--none", !project.schedule);
         const status = $("[data-status]", row);
         status.textContent = project.status === "paused" ? "Paused" : "Active";
         status.dataset.state = project.status;
@@ -559,7 +561,7 @@ export function initProjects(client: SupabaseClient) {
     drawer.hidden = false;
     backdrop.hidden = false;
     growAll();
-    titleEl.focus();
+    focusPanel(drawer, titleEl);
   };
 
   photoFile.addEventListener("change", () => {
