@@ -8,11 +8,11 @@ import {
   type CalendarRow,
   type PresetId,
 } from "../utils/calendar";
-import { focusPanel } from "./admin-shared";
+import { createCalendarSync, focusPanel } from "./admin-shared";
 
 // The Calendar editor on the admin page. The events are rows in the `calendar_events` table: everyone can read them,
 // only admins can change them (see supabase/schema.sql). The Calendar page asks for the rows every time it opens, so an
-// edit shows up there right away. src/pages/admin.astro holds the markup this fills in.
+// edit shows up there right away. Each change is also copied into the JSA Google Calendar. src/pages/admin.astro holds the markup this fills in.
 
 type Filter = "upcoming" | "past";
 
@@ -74,6 +74,7 @@ export function initCalendar(client: SupabaseClient) {
   const selected = new Set<string>(); // past events ticked for deleting together
   let shownIds: string[] = [];
 
+  const syncGoogle = createCalendarSync(client, $("[data-cal-sync]"));
   const events = new Map<string, CalendarRow>();
   let filter: Filter = "upcoming";
   let busy = false;
@@ -185,6 +186,7 @@ export function initCalendar(client: SupabaseClient) {
     ids.forEach((id) => events.delete(id));
     selected.clear();
     render();
+    syncGoogle();
   });
 
   filterButtons.forEach((button) =>
@@ -377,6 +379,7 @@ export function initCalendar(client: SupabaseClient) {
     events.set(saved.id, saved);
     closeDrawer();
     render();
+    syncGoogle();
   });
 
   const setHidden = async (event: CalendarRow, hidden: boolean) => {
@@ -395,6 +398,7 @@ export function initCalendar(client: SupabaseClient) {
     }
     events.set(event.id, { ...event, hidden });
     render();
+    syncGoogle();
   };
 
   const remove = async (event: CalendarRow) => {
@@ -412,6 +416,7 @@ export function initCalendar(client: SupabaseClient) {
     events.delete(event.id);
     closeDrawer();
     render();
+    syncGoogle();
   };
   deleteButton.addEventListener("click", () => current && void remove(current));
 

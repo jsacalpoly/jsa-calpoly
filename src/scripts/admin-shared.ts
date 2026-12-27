@@ -1,10 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-// Small helpers shared by the Albums and Projects editors on the admin page.
+// Small helpers shared by the editors on the admin page.
 
 // The address of the Supabase function that rebuilds the site (supabase/functions/publish-site). Supabase's editor
 // gives a function a random address, shown at the end of its URL in Edge Functions.
 const PUBLISH_FUNCTION = "smart-endpoint";
+
+// The same for the function that copies the calendar into Google (supabase/functions/sync-calendar).
+const SYNC_FUNCTION = "sync-calendar";
 
 /** "Kazuma Daiko!" -> "kazuma-daiko", for the name a new album or project is stored under. */
 export const slugify = (text: string) =>
@@ -28,19 +31,49 @@ export const shrink = async (file: File): Promise<Blob> => {
   );
 };
 
+/** A popup at the bottom of the page. "Working" stays until the next message; the others go away by themselves. */
+function createToast(toast: HTMLElement) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return (message: string, state: "working" | "ok" | "failed" = "ok") => {
+    clearTimeout(timer);
+    toast.textContent = message;
+    toast.dataset.state = state;
+    toast.hidden = false;
+    if (state !== "working") timer = setTimeout(() => (toast.hidden = true), state === "ok" ? 5000 : 9000);
+  };
+}
+
+/** Copies the calendar into Google. Call the returned function after a save. One copy runs at a time, and a save made
+ *  while it runs is followed by one more, so the last change always reaches Google. */
+export function createCalendarSync(client: SupabaseClient, toast: HTMLElement) {
+  const show = createToast(toast);
+  let running = false;
+  let again = false;
+  const run = async () => {
+    running = true;
+    show("Saved. Updating Google Calendar…", "working");
+    const { data, error } = await client.functions.invoke(SYNC_FUNCTION);
+    running = false;
+    if (again) {
+      again = false;
+      return run();
+    }
+    if (error || data?.failed?.length) {
+      console.error("Updating Google Calendar failed:", error?.message ?? data.failed);
+      show("Saved, but Google Calendar couldn’t be updated. It will catch up after the next save.", "failed");
+    } else show("Google Calendar updated.");
+  };
+  return () => {
+    if (running) again = true;
+    else void run();
+  };
+}
+
 /** The popup that says the site is being rebuilt. Call the returned function after a save: several quick edits share
  *  one rebuild (the Supabase function publish-site asks Cloudflare to do it). */
 export function createPublisher(client: SupabaseClient, toast: HTMLElement) {
   let publishTimer: ReturnType<typeof setTimeout> | undefined;
-  let toastTimer: ReturnType<typeof setTimeout> | undefined;
-  // "Publishing…" stays until the answer comes, then the popup goes away by itself.
-  const show = (message: string, state: "working" | "ok" | "failed" = "ok") => {
-    clearTimeout(toastTimer);
-    toast.textContent = message;
-    toast.dataset.state = state;
-    toast.hidden = false;
-    if (state !== "working") toastTimer = setTimeout(() => (toast.hidden = true), state === "ok" ? 5000 : 9000);
-  };
+  const show = createToast(toast);
   return () => {
     show("Saved. Publishing the site…", "working");
     clearTimeout(publishTimer);
