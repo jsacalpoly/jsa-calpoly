@@ -13,11 +13,11 @@ A member taps one button on the Calendar page and gets the JSA events in their o
 
 ## Approaches considered
 
-| Approach | Trade-off | Decision |
-|---|---|---|
-| `.ics` feed built with the site, or served live by a function | Little setup, but Google can take hours to pick up a change | No |
-| Button that signs in with Google and copies every event | Instant, but needs member permission and doesn't pick up new events | No |
-| **A JSA Google Calendar kept in step by the site** | Instant and self-updating, but needs a service account and sync code | **Chosen** |
+| Approach                                                      | Trade-off                                                            | Decision   |
+| ------------------------------------------------------------- | -------------------------------------------------------------------- | ---------- |
+| `.ics` feed built with the site, or served live by a function | Little setup, but Google can take hours to pick up a change          | No         |
+| Button that signs in with Google and copies every event       | Instant, but needs member permission and doesn't pick up new events  | No         |
+| **A JSA Google Calendar kept in step by the site**            | Instant and self-updating, but needs a service account and sync code | **Chosen** |
 
 ## How it works
 
@@ -33,15 +33,15 @@ A member taps one button on the Calendar page and gets the JSA events in their o
 - Only events the sync created are changed or removed.
 - Times are in `America/Los_Angeles`.
 
-| Website event | In Google Calendar |
-|---|---|
-| Start and end time | The same |
-| Start time only | One hour long |
-| No start time | Read from the old text time, otherwise all day |
-| Repeats weekly | Weekly repeat, ending on the end date if there is one |
-| Break | All-day event across its dates |
-| Hidden or deleted | Removed |
-| Date TBD | Left off until it has a date |
+| Website event      | In Google Calendar                                    |
+| ------------------ | ----------------------------------------------------- |
+| Start and end time | The same                                              |
+| Start time only    | One hour long                                         |
+| No start time      | Read from the old text time, otherwise all day        |
+| Repeats weekly     | Weekly repeat, ending on the end date if there is one |
+| Break              | All-day event across its dates                        |
+| Hidden or deleted  | Removed                                               |
+| Date TBD           | Left off until it has a date                          |
 
 ## Left to the builder
 

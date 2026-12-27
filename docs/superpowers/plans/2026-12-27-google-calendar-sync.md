@@ -34,19 +34,32 @@
 ### Task 1: Turn website rows into Google events
 
 **Files:**
+
 - Create: `supabase/functions/sync-calendar/events.ts`
 - Test: `supabase/functions/sync-calendar/events.test.ts`
 - Modify: `package.json` (add `"test": "node --test \"supabase/**/*.test.ts\""`), `.github/workflows/ci.yml` (run `npm test` after lint)
 
 **Interfaces:**
+
 - Produces: `type Row` (the `calendar_events` columns, as `CalendarRow` in `src/utils/calendar.ts`); `type GoogleEvent = { id: string; summary: string; location?: string; start: When; end: When; recurrence?: string[]; status: "confirmed"; extendedProperties: { private: { jsaSync: "1" } } }` with `type When = { date?: string; dateTime?: string; timeZone?: string }`; `toGoogleEvent(row: Row): GoogleEvent | null`.
 
 - [ ] **Step 1: Write the failing tests**
 
 ```ts
-const base: Row = { id: "0f8b2c1e-1111-4222-8333-944455556666", title: "Gen Meeting", preset: "gen-meeting",
-  date: "2026-11-11", end_date: null, time: null, start_time: "19:00:00", end_time: "20:00:00",
-  place: "Baker 107", repeat_weekly: false, featured: false, hidden: false };
+const base: Row = {
+  id: "0f8b2c1e-1111-4222-8333-944455556666",
+  title: "Gen Meeting",
+  preset: "gen-meeting",
+  date: "2026-11-11",
+  end_date: null,
+  time: null,
+  start_time: "19:00:00",
+  end_time: "20:00:00",
+  place: "Baker 107",
+  repeat_weekly: false,
+  featured: false,
+  hidden: false,
+};
 const at = (over: Partial<Row>) => toGoogleEvent({ ...base, ...over });
 
 test("timed event", () => {
@@ -68,13 +81,22 @@ test("old text time is read, otherwise all day", () => {
 });
 test("weekly repeat", () => {
   assert.deepEqual(at({ repeat_weekly: true })!.recurrence, ["RRULE:FREQ=WEEKLY"]);
-  assert.deepEqual(at({ repeat_weekly: true, end_date: "2026-12-02" })!.recurrence,
-    ["RRULE:FREQ=WEEKLY;UNTIL=20261203T075959Z"]);
-  assert.deepEqual(at({ repeat_weekly: true, end_date: "2026-12-02", start_time: null, end_time: null })!.recurrence,
-    ["RRULE:FREQ=WEEKLY;UNTIL=20261202"]);
+  assert.deepEqual(at({ repeat_weekly: true, end_date: "2026-12-02" })!.recurrence, [
+    "RRULE:FREQ=WEEKLY;UNTIL=20261203T075959Z",
+  ]);
+  assert.deepEqual(at({ repeat_weekly: true, end_date: "2026-12-02", start_time: null, end_time: null })!.recurrence, [
+    "RRULE:FREQ=WEEKLY;UNTIL=20261202",
+  ]);
 });
 test("break is all day across its dates", () => {
-  const e = at({ preset: "break", date: "2026-11-25", end_date: "2026-11-29", start_time: null, end_time: null, time: "NO EVENTS" })!;
+  const e = at({
+    preset: "break",
+    date: "2026-11-25",
+    end_date: "2026-11-29",
+    start_time: null,
+    end_time: null,
+    time: "NO EVENTS",
+  })!;
   assert.deepEqual([e.start, e.end], [{ date: "2026-11-25" }, { date: "2026-11-30" }]);
 });
 test("a stray end date does not spread an event", () => {
@@ -100,14 +122,17 @@ test("old text times match the website's reading", () => {
 ### Task 2: Make the Google calendar match
 
 **Files:**
+
 - Create: `supabase/functions/sync-calendar/sync.ts`
 - Test: `supabase/functions/sync-calendar/sync.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Row`, `GoogleEvent`, `toGoogleEvent` from `./events.ts`.
 - Produces: `syncCalendar(rows: Row[], calendarId: string, google: Google): Promise<Result>` where `type Google = (method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown) => Promise<{ status: number; data: any }>` (`path` starts at `/calendars/…`) and `type Result = { added: number; updated: number; removed: number; failed: string[] }` (`failed` holds event titles).
 
 Rules:
+
 - List with `GET /calendars/{id}/events?privateExtendedProperty=jsaSync%3D1&maxResults=2500&timeZone=America/Los_Angeles`, following `nextPageToken`. Ignore items with a `recurringEventId`. A non-200 list throws before any write.
 - Missing: `POST`. A `409` means the ID was used and removed before, so `PUT` to the same ID (counts as added).
 - Present and different in `summary`, `location`, start, end (compare `date`, or the first 19 characters of `dateTime`) or `recurrence`: `PUT`. Same: nothing.
@@ -141,10 +166,12 @@ Write each `...` out in full with the assertions in its comment.
 ### Task 3: The Edge Function and its setup steps
 
 **Files:**
+
 - Create: `supabase/functions/sync-calendar/index.ts`
 - Modify: `docs/updating-content.md` (new section after "Publishing album edits")
 
 **Interfaces:**
+
 - Consumes: `syncCalendar`, `Google`.
 - Produces: `POST` returns `200 Result`; `403` for non-admins; `500 {error}` for missing or bad settings; `502 {error}` when Supabase or Google can't be reached. Secrets: `GOOGLE_SERVICE_ACCOUNT` (the whole key file as JSON), `GOOGLE_CALENDAR_ID`.
 
@@ -156,9 +183,11 @@ Write each `...` out in full with the assertions in its comment.
 ### Task 4: Sync after every admin change
 
 **Files:**
+
 - Modify: `src/scripts/admin-calendar.ts`, `src/scripts/admin-shared.ts`, `src/pages/admin.astro`
 
 **Interfaces:**
+
 - Consumes: the function's responses from Task 3.
 - Produces: `createCalendarSync(client: SupabaseClient, toast: HTMLElement): () => void` in `admin-shared.ts`.
 
@@ -171,10 +200,12 @@ Write each `...` out in full with the assertions in its comment.
 ### Task 5: The button on the Calendar page
 
 **Files:**
+
 - Create: `src/data/googleCalendar.ts`, `src/components/SubscribeCalendar.astro`
 - Modify: `src/pages/calendar.astro`
 
 **Interfaces:**
+
 - Produces: `export const GOOGLE_CALENDAR_ID = "";` and `<SubscribeCalendar class="…" />`, which renders nothing while the ID is empty.
 
 Links: button `https://calendar.google.com/calendar/r?cid=<encoded id>`; second link `webcal://calendar.google.com/calendar/ical/<encoded id>/public/basic.ics`. The button opens in a new tab.
