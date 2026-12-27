@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createPublisher, shrink, slugify } from "./admin-shared";
+import { createPublisher, focusPanel, shrink, slugify } from "./admin-shared";
 
 // The Albums editor on the admin page. The albums themselves are written as files in the site; the rows in the
 // `album_details` table sit on top of them (a changed title, a new album, a hidden one), and the Google Photos
@@ -254,7 +254,7 @@ export function initAlbums(client: SupabaseClient) {
     showFormError("");
     drawer.hidden = false;
     backdrop.hidden = false;
-    titleEl.focus();
+    focusPanel(drawer, titleEl);
   };
 
   coverFile.addEventListener("change", () => {

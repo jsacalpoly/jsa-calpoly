@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createPublisher, shrink, slugify } from "./admin-shared";
+import { createPublisher, focusPanel, shrink, slugify } from "./admin-shared";
 
 // The Projects editor on the admin page. The projects themselves are written as files in the site; the rows in the
 // `project_details` table sit on top of them (changed text, a new photo or order, a paused or removed project, a new
@@ -561,7 +561,7 @@ export function initProjects(client: SupabaseClient) {
     drawer.hidden = false;
     backdrop.hidden = false;
     growAll();
-    titleEl.focus();
+    focusPanel(drawer, titleEl);
   };
 
   photoFile.addEventListener("change", () => {

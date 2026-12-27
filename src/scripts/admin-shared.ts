@@ -57,3 +57,10 @@ export function createPublisher(client: SupabaseClient, toast: HTMLElement) {
     }, 4000);
   };
 }
+
+/** Focuses the first box of an edit panel. On touch screens the close button gets the focus instead, so opening a
+ *  panel does not throw the keyboard up over it. */
+export const focusPanel = (drawer: HTMLElement, field: HTMLElement) => {
+  const touch = window.matchMedia("(pointer: coarse)").matches;
+  (touch ? drawer.querySelector<HTMLElement>(".drawer__close")! : field).focus();
+};
