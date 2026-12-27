@@ -40,19 +40,36 @@ test("saves made during a run are followed by exactly one more", async () => {
   assert.equal(answers.length, 0);
 });
 
-test("says so when the function fails or Google rejects an event", async () => {
-  const failed = "Saved, but Google Calendar couldn’t be updated. It will catch up after the next save.";
-  for (const value of [
-    { data: null, error: { message: "boom" } },
-    { data: { failed: ["Bad"] }, error: null },
-  ]) {
-    const { sync, toast, answer } = setup();
-    mock.method(console, "error", () => {});
-    sync();
-    await answer(value);
-    assert.equal(toast.textContent, failed);
-    assert.equal(toast.dataset.state, "failed");
-  }
+const response = (body: unknown) => ({ message: "non-2xx", context: new Response(JSON.stringify(body)) });
+
+test("says why when the function fails", async () => {
+  mock.method(console, "error", () => {});
+  const { sync, toast, answer } = setup();
+  sync();
+  await answer({ data: null, error: response({ error: "GOOGLE_CALENDAR_ID is not set" }) });
+  await settle();
+  assert.equal(
+    toast.textContent,
+    "Saved, but Google Calendar couldn’t be updated (GOOGLE_CALENDAR_ID is not set). It will catch up after the next save.",
+  );
+  assert.equal(toast.dataset.state, "failed");
+});
+
+test("names the events Google would not take", async () => {
+  mock.method(console, "error", () => {});
+  const { sync, toast, answer } = setup();
+  sync();
+  await answer({ data: { failed: ["Bonfire", "Hike"] }, error: null });
+  assert.equal(toast.textContent, "Saved, but Google Calendar wouldn’t take: Bonfire, Hike. Check those events.");
+});
+
+test("carries on while a long sync still has events left", async () => {
+  const { sync, toast, answers, answer } = setup();
+  sync();
+  await answer({ data: { added: 200, updated: 0, removed: 0, failed: [], remaining: 50 }, error: null });
+  assert.equal(answers.length, 1);
+  await answer({ data: { added: 50, updated: 0, removed: 0, failed: [], remaining: 0 }, error: null });
+  assert.equal(toast.textContent, "Google Calendar updated.");
 });
 
 test("does nothing until a Google calendar is connected", () => {

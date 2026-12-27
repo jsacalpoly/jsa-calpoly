@@ -59,14 +59,25 @@ export function createCalendarSync(
     running = true;
     show("Saved. Updating Google Calendar…", "working");
     const { data, error } = await client.functions.invoke(SYNC_FUNCTION);
-    running = false;
-    if (again) {
+    const changed = (data?.added ?? 0) + (data?.updated ?? 0) + (data?.removed ?? 0);
+    // Run again for a save made meanwhile, or to finish a long first copy (as long as each run gets somewhere).
+    if (again || (data?.remaining && changed)) {
       again = false;
       return run();
     }
-    if (error || data?.failed?.length) {
-      console.error("Updating Google Calendar failed:", error?.message ?? data.failed);
-      show("Saved, but Google Calendar couldn’t be updated. It will catch up after the next save.", "failed");
+    running = false;
+    const retry = "It will catch up after the next save.";
+    if (error) {
+      // The function says what is wrong in its answer; the error itself only gives the status.
+      const body = error.context instanceof Response ? await error.context.json().catch(() => null) : null;
+      const reason = body?.error ?? error.message;
+      console.error("Updating Google Calendar failed:", reason);
+      show(`Saved, but Google Calendar couldn’t be updated (${reason}). ${retry}`, "failed");
+    } else if (data?.failed?.length) {
+      console.error("Google Calendar would not take:", data.failed);
+      show(`Saved, but Google Calendar wouldn’t take: ${data.failed.join(", ")}. Check those events.`, "failed");
+    } else if (data?.remaining) {
+      show(`Saved, but Google Calendar is still behind. ${retry}`, "failed");
     } else show("Google Calendar updated.");
   };
   return () => {

@@ -8,7 +8,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import type { Row } from "./events.ts";
-import { syncCalendar, type Google } from "./sync.ts";
+import { readAll, syncCalendar, withRetry, type Google } from "./sync.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -17,6 +17,12 @@ const cors = {
 
 const reply = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+/** Logs why the settings are wrong and tells the admin page. */
+const misconfigured = (error: string) => {
+  console.error(error);
+  return reply(500, { error });
+};
 
 const base64url = (data: string | ArrayBuffer) => {
   const bytes = typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data);
@@ -64,24 +70,29 @@ Deno.serve(async (request) => {
   if (error || isAdmin !== true) return reply(403, { error: "Admins only" });
 
   const calendarId = Deno.env.get("GOOGLE_CALENDAR_ID");
-  let account: { client_email?: string; private_key?: string };
+  let account: { client_email?: string; private_key?: string } | null;
   try {
     account = JSON.parse(Deno.env.get("GOOGLE_SERVICE_ACCOUNT") ?? "{}");
   } catch {
-    return reply(500, { error: "GOOGLE_SERVICE_ACCOUNT is not the key file's JSON" });
+    return misconfigured("GOOGLE_SERVICE_ACCOUNT is not the key file's JSON");
   }
-  const { client_email, private_key } = account;
-  if (!calendarId || !client_email || !private_key) {
-    return reply(500, { error: "GOOGLE_CALENDAR_ID or GOOGLE_SERVICE_ACCOUNT is not set" });
-  }
+  if (!calendarId) return misconfigured("GOOGLE_CALENDAR_ID is not set");
+  const { client_email, private_key } = account ?? {};
+  if (!client_email || !private_key) return misconfigured("GOOGLE_SERVICE_ACCOUNT is not set to the key file");
 
-  // A failed read stops here: it must never look like an empty calendar, which would remove every event.
-  const rows = await client.from("calendar_events").select("*");
-  if (rows.error) return reply(502, { error: "Could not read the calendar events" });
+  // A failed read throws before anything is written: it must never look like an empty calendar.
+  const loadRows = () =>
+    readAll<Row>((from) =>
+      client
+        .from("calendar_events")
+        .select("*")
+        .order("id")
+        .range(from, from + 999),
+    );
 
   try {
     const token = await accessToken({ client_email, private_key });
-    const google: Google = async (method, path, body) => {
+    const google: Google = withRetry(async (method, path, body) => {
       const response = await fetch(`https://www.googleapis.com/calendar/v3${path}`, {
         method,
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -90,8 +101,10 @@ Deno.serve(async (request) => {
       const data = await response.json().catch(() => ({})); // a delete answers with no body
       if (!response.ok) console.warn(method, path, response.status, JSON.stringify(data));
       return { status: response.status, data };
-    };
-    return reply(200, await syncCalendar(rows.data as Row[], calendarId, google));
+    });
+    // Stop well before Supabase cuts the function off; the admin page calls again for the rest.
+    const stopAt = Date.now() + 100_000;
+    return reply(200, await syncCalendar(loadRows, calendarId, google, () => Date.now() > stopAt));
   } catch (error) {
     console.error(error);
     return reply(502, { error: error instanceof Error ? error.message : "The sync failed" });
