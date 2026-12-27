@@ -44,6 +44,16 @@ this weekend jsa took a trip down to pismo beach!!
 
 Until this is set up, album edits still save, and show on the Photos page after the next normal publish.
 
+**Google Calendar sync (one-time setup).** Members can add a JSA Google Calendar from the Calendar page, and it follows the admin page: saving, hiding or deleting an event updates it. It only goes one way, so add and edit events on the admin page, never in Google Calendar. The Supabase function `supabase/functions/sync-calendar` does the copying.
+
+1. Google Calendar, signed in as the club: create a calendar. In its **Settings and sharing**, tick **Make available to public** with **See all event details**, and copy the **Calendar ID** (under **Integrate calendar**).
+2. [Google Cloud console](https://console.cloud.google.com/): create a project, enable the **Google Calendar API**, then under **IAM & Admin → Service Accounts** create a service account (it needs no roles) and add a **JSON key**. The key file works like a password.
+3. Google Calendar: in the new calendar's sharing, add the service account's email address with **Make changes to events**.
+4. Supabase: **Edge Functions → Deploy a new function** (via the editor), name it `sync-calendar`, add the files `index.ts`, `sync.ts` and `events.ts` from `supabase/functions/sync-calendar`, and deploy.
+5. Supabase: **Edge Functions → Secrets**, add `GOOGLE_CALENDAR_ID` and `GOOGLE_SERVICE_ACCOUNT` (the whole contents of the key file). Then delete the downloaded file.
+6. In the site's code, set `SYNC_FUNCTION` in `src/scripts/admin-shared.ts` to the name at the end of the function's URL, and `GOOGLE_CALENDAR_ID` in `src/data/googleCalendar.ts` to the Calendar ID. The button shows on the Calendar page once the ID is set.
+7. Save any event on the admin page. That first save fills the calendar.
+
 **Featured albums.** An album marked `featured: true` is shown in the open "Featured albums" row, so anyone can open it. Keep its public link in the file, and keep the row to 3-5 albums:
 
 ```markdown

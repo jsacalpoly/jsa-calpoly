@@ -64,7 +64,7 @@ Deno.serve(async (request) => {
   if (error || isAdmin !== true) return reply(403, { error: "Admins only" });
 
   const calendarId = Deno.env.get("GOOGLE_CALENDAR_ID");
-  let account: { client_email?: string; private_key?: string } = {};
+  let account: { client_email?: string; private_key?: string };
   try {
     account = JSON.parse(Deno.env.get("GOOGLE_SERVICE_ACCOUNT") ?? "{}");
   } catch {
