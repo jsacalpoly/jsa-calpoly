@@ -1,0 +1,104 @@
+---
+import { GOOGLE_CALENDAR_ID } from "../data/googleCalendar";
+
+// The "Add the JSA calendar" button and the link for other calendar apps. The Calendar page places it twice: beside
+// the week switch on wide screens, and under the board on phones.
+interface Props {
+  place: "title" | "below";
+}
+
+const { place } = Astro.props;
+const id = encodeURIComponent(GOOGLE_CALENDAR_ID);
+---
+
+{GOOGLE_CALENDAR_ID && (
+  <div class:list={["subscribe", `subscribe--${place}`]}>
+    <a class="subscribe__other" href={`webcal://calendar.google.com/calendar/ical/${id}/public/basic.ics`}>
+      Apple or other calendar
+    </a>
+    <a class="subscribe__add" href={`https://calendar.google.com/calendar/r?cid=${id}`} target="_blank" rel="noopener">
+      <span aria-hidden="true">+&nbsp;&nbsp;</span>Add the JSA calendar
+    </a>
+  </div>
+)}
+
+<style>
+  .subscribe {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .subscribe a {
+    font-size: 12px;
+    font-weight: var(--weight-medium);
+  }
+
+  .subscribe__other {
+    color: var(--color-maroon);
+    text-decoration: underline;
+  }
+
+  .subscribe__add {
+    padding: 8px 15px;
+    border-radius: 999px;
+    background: var(--color-coral);
+    color: #fff;
+    text-decoration: none;
+  }
+
+  .subscribe a.subscribe__add {
+    font-size: 13px;
+  }
+
+  .subscribe a:focus-visible {
+    outline: 2px solid var(--color-maroon);
+    outline-offset: 2px;
+  }
+
+  /* Level with the week switch: the link at the left edge of the title box, the button at the right. */
+  .subscribe--title {
+    position: absolute;
+    right: 12px;
+    bottom: 16px;
+    left: 12px;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .subscribe--title a {
+    pointer-events: auto;
+  }
+
+  /* Too narrow to sit beside the switch: stack under it, button first. */
+  @container (max-width: 629px) {
+    .subscribe--title {
+      position: static;
+      flex-direction: column-reverse;
+      gap: 6px;
+      margin-top: 6px;
+    }
+  }
+
+  .subscribe--below {
+    display: none;
+  }
+
+  @media (max-width: 768px) {
+    .subscribe--title {
+      display: none;
+    }
+
+    .subscribe--below {
+      display: flex;
+      flex-direction: column-reverse;
+      align-items: center;
+    }
+
+    .subscribe--below .subscribe__add {
+      align-self: stretch;
+      padding-block: 11px;
+      text-align: center;
+    }
+  }
+</style>

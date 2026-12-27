@@ -2,6 +2,7 @@
 import { Image } from "astro:assets";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import EventCard from "../components/EventCard.astro";
+import SubscribeCalendar from "../components/SubscribeCalendar.astro";
 import TicketCard from "../components/TicketCard.astro";
 import { getCalendarEntries } from "../lib/calendarEvents";
 import {
@@ -81,6 +82,7 @@ const shifts = [14, -18, 6];
                 Next week <span>preview</span>
               </button>
             </div>
+            <SubscribeCalendar place="title" />
           </div>
 
           <div class="tile tile--calendar" aria-hidden="true">
@@ -173,6 +175,8 @@ const shifts = [14, -18, 6];
           </div>
         ))}
       </div>
+
+      <SubscribeCalendar place="below" />
 
       {big.length > 0 && (
         <section class="coming" aria-labelledby="coming-title" data-reveal="up">
@@ -557,6 +561,8 @@ const shifts = [14, -18, 6];
   }
 
   .board__title {
+    position: relative;
+    container-type: inline-size;
     display: flex;
     flex: 1;
     flex-direction: column;
