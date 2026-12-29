@@ -1,104 +1,53 @@
 ---
 import { GOOGLE_CALENDAR_ID } from "../data/googleCalendar";
 
-// The "Add the JSA calendar" button and the link for other calendar apps. The Calendar page places it twice: beside
-// the week switch on wide screens, and under the board on phones.
+// A small button that adds the JSA calendar to one calendar app (other apps can use the Apple link too). The Calendar
+// page places the pair either side of the week switch on wide screens, and under the board on phones.
 interface Props {
-  place: "title" | "below";
+  app: "google" | "apple";
 }
 
-const { place } = Astro.props;
+const { app } = Astro.props;
 const id = encodeURIComponent(GOOGLE_CALENDAR_ID);
+const href =
+  app === "google"
+    ? `https://calendar.google.com/calendar/r?cid=${id}`
+    : `webcal://calendar.google.com/calendar/ical/${id}/public/basic.ics`;
 ---
 
 {GOOGLE_CALENDAR_ID && (
-  <div class:list={["subscribe", `subscribe--${place}`]}>
-    <a class="subscribe__other" href={`webcal://calendar.google.com/calendar/ical/${id}/public/basic.ics`}>
-      Apple or other calendar
-    </a>
-    <a class="subscribe__add" href={`https://calendar.google.com/calendar/r?cid=${id}`} target="_blank" rel="noopener">
-      <span aria-hidden="true">+&nbsp;&nbsp;</span>Add the JSA calendar
-    </a>
-  </div>
+  <a
+    class="calendar-add"
+    href={href}
+    target={app === "google" ? "_blank" : undefined}
+    rel={app === "google" ? "noopener" : undefined}
+  >
+    <span aria-hidden="true">+ </span>
+    {app === "google" ? "Google" : "Apple"} Calendar
+  </a>
 )}
 
 <style>
-  .subscribe {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-  }
-
-  .subscribe a {
-    font-size: 12px;
-    font-weight: var(--weight-medium);
-  }
-
-  .subscribe__other {
-    color: var(--color-maroon);
-    text-decoration: underline;
-  }
-
-  .subscribe__add {
-    padding: 8px 15px;
+  /* The same white pill and maroon text as the week switch, a size down so the switch stays the main control. */
+  .calendar-add {
+    padding: 4px 12px;
+    border: 1px solid var(--color-kanji);
     border-radius: 999px;
-    background: var(--color-coral);
-    color: #fff;
+    background: #fff;
+    color: var(--color-maroon);
+    font-size: 11px;
+    font-weight: var(--weight-medium);
+    white-space: nowrap;
     text-decoration: none;
   }
 
-  .subscribe a.subscribe__add {
-    font-size: 13px;
+  .calendar-add:hover {
+    border-color: var(--color-coral);
+    color: var(--color-coral);
   }
 
-  .subscribe a:focus-visible {
+  .calendar-add:focus-visible {
     outline: 2px solid var(--color-maroon);
     outline-offset: 2px;
-  }
-
-  /* Level with the week switch: the link at the left edge of the title box, the button at the right. */
-  .subscribe--title {
-    position: absolute;
-    right: 12px;
-    bottom: 16px;
-    left: 12px;
-    justify-content: space-between;
-    pointer-events: none;
-  }
-
-  .subscribe--title a {
-    pointer-events: auto;
-  }
-
-  /* Too narrow to sit beside the switch: stack under it, button first. */
-  @container (max-width: 629px) {
-    .subscribe--title {
-      position: static;
-      flex-direction: column-reverse;
-      gap: 6px;
-      margin-top: 6px;
-    }
-  }
-
-  .subscribe--below {
-    display: none;
-  }
-
-  @media (max-width: 768px) {
-    .subscribe--title {
-      display: none;
-    }
-
-    .subscribe--below {
-      display: flex;
-      flex-direction: column-reverse;
-      align-items: center;
-    }
-
-    .subscribe--below .subscribe__add {
-      align-self: stretch;
-      padding-block: 11px;
-      text-align: center;
-    }
   }
 </style>
