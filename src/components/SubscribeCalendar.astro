@@ -1,0 +1,53 @@
+---
+import { GOOGLE_CALENDAR_ID } from "../data/googleCalendar";
+
+// A small button that adds the JSA calendar to one calendar app (other apps can use the Apple link too). The Calendar
+// page places the pair either side of the week switch on wide screens, and under the board on phones.
+interface Props {
+  app: "google" | "apple";
+}
+
+const { app } = Astro.props;
+const id = encodeURIComponent(GOOGLE_CALENDAR_ID);
+const href =
+  app === "google"
+    ? `https://calendar.google.com/calendar/r?cid=${id}`
+    : `webcal://calendar.google.com/calendar/ical/${id}/public/basic.ics`;
+---
+
+{GOOGLE_CALENDAR_ID && (
+  <a
+    class="calendar-add"
+    href={href}
+    target={app === "google" ? "_blank" : undefined}
+    rel={app === "google" ? "noopener" : undefined}
+  >
+    <span aria-hidden="true">+ </span>
+    {app === "google" ? "Google" : "Apple"} Calendar
+  </a>
+)}
+
+<style>
+  /* The same white pill and maroon text as the week switch, a size down so the switch stays the main control. */
+  .calendar-add {
+    padding: 4px 12px;
+    border: 1px solid var(--color-kanji);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--color-maroon);
+    font-size: 11px;
+    font-weight: var(--weight-medium);
+    white-space: nowrap;
+    text-decoration: none;
+  }
+
+  .calendar-add:hover {
+    border-color: var(--color-coral);
+    color: var(--color-coral);
+  }
+
+  .calendar-add:focus-visible {
+    outline: 2px solid var(--color-maroon);
+    outline-offset: 2px;
+  }
+</style>

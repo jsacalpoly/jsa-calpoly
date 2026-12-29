@@ -1,10 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { GOOGLE_CALENDAR_ID } from "../data/googleCalendar.ts";
 
-// Small helpers shared by the Albums and Projects editors on the admin page.
+// Small helpers shared by the editors on the admin page.
 
 // The address of the Supabase function that rebuilds the site (supabase/functions/publish-site). Supabase's editor
 // gives a function a random address, shown at the end of its URL in Edge Functions.
 const PUBLISH_FUNCTION = "smart-endpoint";
+
+// The same for the function that copies the calendar into Google (supabase/functions/sync-calendar).
+const SYNC_FUNCTION = "sync-calendar";
 
 /** "Kazuma Daiko!" -> "kazuma-daiko", for the name a new album or project is stored under. */
 export const slugify = (text: string) =>
@@ -28,19 +32,66 @@ export const shrink = async (file: File): Promise<Blob> => {
   );
 };
 
+/** A popup at the bottom of the page. "Working" stays until the next message; the others go away by themselves. */
+function createToast(toast: HTMLElement) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return (message: string, state: "working" | "ok" | "failed" = "ok") => {
+    clearTimeout(timer);
+    toast.textContent = message;
+    toast.dataset.state = state;
+    toast.hidden = false;
+    if (state !== "working") timer = setTimeout(() => (toast.hidden = true), state === "ok" ? 5000 : 9000);
+  };
+}
+
+/** Copies the calendar into Google. Call the returned function after a save. One copy runs at a time, and a save made
+ *  while it runs is followed by one more, so the last change always reaches Google. Until a calendar is connected
+ *  (no ID yet) it does nothing, so saving does not report a failure. */
+export function createCalendarSync(
+  client: SupabaseClient,
+  toast: HTMLElement,
+  connected = Boolean(GOOGLE_CALENDAR_ID),
+) {
+  const show = createToast(toast);
+  let running = false;
+  let again = false;
+  const run = async () => {
+    running = true;
+    show("Saved. Updating Google Calendar…", "working");
+    const { data, error } = await client.functions.invoke(SYNC_FUNCTION);
+    const changed = (data?.added ?? 0) + (data?.updated ?? 0) + (data?.removed ?? 0);
+    // Run again for a save made meanwhile, or to finish a long first copy (as long as each run gets somewhere).
+    if (again || (data?.remaining && changed)) {
+      again = false;
+      return run();
+    }
+    running = false;
+    const retry = "It will catch up after the next save.";
+    if (error) {
+      // The function says what is wrong in its answer; the error itself only gives the status.
+      const body = error.context instanceof Response ? await error.context.json().catch(() => null) : null;
+      const reason = body?.error ?? error.message;
+      console.error("Updating Google Calendar failed:", reason);
+      show(`Saved, but Google Calendar couldn’t be updated (${reason}). ${retry}`, "failed");
+    } else if (data?.failed?.length) {
+      console.error("Google Calendar would not take:", data.failed);
+      show(`Saved, but Google Calendar wouldn’t take: ${data.failed.join(", ")}. Check those events.`, "failed");
+    } else if (data?.remaining) {
+      show(`Saved, but Google Calendar is still behind. ${retry}`, "failed");
+    } else show("Google Calendar updated.");
+  };
+  return () => {
+    if (!connected) return;
+    if (running) again = true;
+    else void run();
+  };
+}
+
 /** The popup that says the site is being rebuilt. Call the returned function after a save: several quick edits share
  *  one rebuild (the Supabase function publish-site asks Cloudflare to do it). */
 export function createPublisher(client: SupabaseClient, toast: HTMLElement) {
   let publishTimer: ReturnType<typeof setTimeout> | undefined;
-  let toastTimer: ReturnType<typeof setTimeout> | undefined;
-  // "Publishing…" stays until the answer comes, then the popup goes away by itself.
-  const show = (message: string, state: "working" | "ok" | "failed" = "ok") => {
-    clearTimeout(toastTimer);
-    toast.textContent = message;
-    toast.dataset.state = state;
-    toast.hidden = false;
-    if (state !== "working") toastTimer = setTimeout(() => (toast.hidden = true), state === "ok" ? 5000 : 9000);
-  };
+  const show = createToast(toast);
   return () => {
     show("Saved. Publishing the site…", "working");
     clearTimeout(publishTimer);
