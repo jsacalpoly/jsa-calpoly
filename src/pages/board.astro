@@ -104,7 +104,7 @@ const allYear = [
         <span class:list={{ "is-active": i === 0 }} />
       ))}
     </div>
-    <p class="year__hint">Slides on its own · swipe to take over</p>
+    <p class="year__hint">Slides on its own · drag to take over</p>
   </section>
 
   <!-- All year long: what keeps going between the big days -->
@@ -135,7 +135,7 @@ const allYear = [
 
 <script>
   // Phones: "A year with JSA" is a conveyor belt that glides along at a steady speed and loops forever.
-  // Touch and drag to take over; it carries on once you let go.
+  // Drag (finger or mouse) to take over; it carries on once you let go.
   const phone = window.matchMedia("(max-width: 768px)");
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   const viewport = document.querySelector<HTMLElement>(".year__cards");
@@ -221,33 +221,26 @@ const allYear = [
       offset = 0;
     };
 
-    // Dragging moves the belt with the finger.
-    viewport.addEventListener(
-      "touchstart",
-      (event) => {
-        if (!running) return;
-        dragging = true;
-        dragStart = event.touches[0].clientX;
-        dragFrom = offset;
-      },
-      { passive: true },
-    );
-    viewport.addEventListener(
-      "touchmove",
-      (event) => {
-        if (!dragging) return;
-        offset = dragFrom - (event.touches[0].clientX - dragStart);
-        wrap();
-        dragFrom = offset + (event.touches[0].clientX - dragStart);
-      },
-      { passive: true },
-    );
-    const release = () => {
+    // Dragging moves the belt with the finger or the mouse. A narrow desktop window gets the belt too.
+    viewport.addEventListener("pointerdown", (event) => {
+      if (!running || !event.isPrimary || event.button !== 0) return;
+      // Keeps the drag going when the pointer leaves the belt before letting go.
+      viewport.setPointerCapture(event.pointerId);
+      dragging = true;
+      dragStart = event.clientX;
+      dragFrom = offset;
+    });
+    viewport.addEventListener("pointermove", (event) => {
+      if (!dragging || !event.isPrimary) return;
+      offset = dragFrom - (event.clientX - dragStart);
+      wrap();
+      dragFrom = offset + (event.clientX - dragStart);
+    });
+    // Fires after letting go, and when the browser takes the touch over to scroll the page.
+    viewport.addEventListener("lostpointercapture", () => {
       dragging = false;
       holdUntil = performance.now() + RESUME;
-    };
-    viewport.addEventListener("touchend", release);
-    viewport.addEventListener("touchcancel", release);
+    });
 
     const sync = () => (phone.matches ? start() : stop());
     sync();
@@ -632,12 +625,18 @@ const allYear = [
       padding: 10px 0 26px;
       margin-bottom: -20px;
       overflow: hidden;
+      cursor: grab;
+      touch-action: pan-y;
+      user-select: none;
+    }
+
+    .year__cards:active {
+      cursor: grabbing;
     }
 
     .year__track {
       display: flex;
       gap: 16px;
-      touch-action: pan-y;
       will-change: transform;
     }
 
